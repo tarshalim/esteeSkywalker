@@ -70,7 +70,7 @@ export default function CollageTemplatePicker({ onPick, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="collage-picker-title"
-        className="flex max-h-[min(92vh,760px)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/95 text-slate-100 shadow-2xl"
+        className="flex max-h-[min(92dvh,760px)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/95 text-slate-100 shadow-2xl"
       >
         <header className="flex items-start gap-3 border-b border-slate-800 px-4 py-3">
           <LayoutGrid size={20} className="mt-0.5 shrink-0 text-blue-300" />

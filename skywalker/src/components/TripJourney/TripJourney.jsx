@@ -170,7 +170,7 @@ export default function TripJourney({ tripTitle, blogs, createHref = null }) {
 
         <motion.p
           style={{ opacity: hintOpacity }}
-          className="pointer-events-none absolute bottom-12 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white"
+          className="pointer-events-none absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white"
         >
           Scroll or swipe sideways to ride
         </motion.p>

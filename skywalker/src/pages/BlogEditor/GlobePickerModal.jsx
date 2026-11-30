@@ -110,7 +110,7 @@ export default function GlobePickerModal({ initial, pins, onConfirm, onCancel })
       <motion.div
         role="dialog"
         aria-label="Pick a location on the globe"
-        className="glass-panel relative flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="glass-panel relative flex h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
         style={{ background: "var(--bg-panel-strong)", color: "var(--text)" }}
         initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

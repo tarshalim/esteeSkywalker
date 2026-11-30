@@ -65,6 +65,15 @@
   }
 }
 
+/* The globe's location card is a full-width bottom sheet on phones, and this
+   button sat over its footer (over "Attach existing"). The sheet's close
+   button brings it back. */
+@media (max-width: 639.98px) {
+  .landing-page:has(.globe-explorer--card-open) .landing-back-to-stories {
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-page {
     scroll-behavior: auto;

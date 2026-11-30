@@ -161,7 +161,7 @@ export default function TripDialog({
         aria-labelledby="trip-dialog-title"
         tabIndex={-1}
         onSubmit={handleSubmit}
-        className="glass-panel flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-2xl outline-none sm:max-w-2xl sm:rounded-2xl"
+        className="glass-panel flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl outline-none sm:max-w-2xl sm:rounded-2xl"
         style={{ background: "var(--bg-panel-strong)", color: "var(--text)" }}
         initial={{ y: 32, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}

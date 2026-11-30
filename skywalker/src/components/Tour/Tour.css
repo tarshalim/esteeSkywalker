@@ -155,8 +155,8 @@
   color: var(--text);
 }
 
-/* First-visit opt-in prompt, bottom-left so it clears the globe's own
-   overlays (search top-left, annotate top-right). */
+/* First-visit opt-in prompt, bottom-left over the stories feed. The homepage
+   hides it while the globe is on screen, whose pin dock owns that corner. */
 .tour-banner {
   position: fixed;
   left: 1.25rem;

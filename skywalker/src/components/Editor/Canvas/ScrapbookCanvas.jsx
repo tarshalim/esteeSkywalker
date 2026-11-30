@@ -478,7 +478,7 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
       {createPortal(
         <div className="fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 z-[70] flex -translate-x-1/2 flex-col items-center">
           {dock === "paper" && (
-            <div className="mb-2 max-h-[min(60vh,520px)] w-[min(372px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/80 bg-slate-900/95 p-3 text-slate-100 shadow-2xl backdrop-blur-md">
+            <div className="mb-2 max-h-[min(60dvh,520px)] w-[min(372px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/80 bg-slate-900/95 p-3 text-slate-100 shadow-2xl backdrop-blur-md">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[13px] font-semibold">Page paper</span>
                 <button type="button" className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white" onClick={() => setDock(null)} aria-label="Close">

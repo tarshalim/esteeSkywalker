@@ -47,7 +47,7 @@ export default function AttachStoriesDialog({ pin, blogs, pinTitles, onConfirm, 
       <motion.div
         role="dialog"
         aria-labelledby="attach-stories-title"
-        className="glass-panel flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-2xl sm:max-w-md sm:rounded-2xl"
+        className="glass-panel flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl sm:max-w-md sm:rounded-2xl"
         style={{ background: "var(--bg-panel-strong)", color: "var(--text)" }}
         initial={{ y: 32, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}

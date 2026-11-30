@@ -251,7 +251,7 @@ export default function PinQuickCard({
     <motion.aside
       role="dialog"
       aria-labelledby={titleId}
-      className="glass-panel absolute inset-x-2 bottom-2 flex max-h-[72%] flex-col overflow-y-auto overscroll-contain rounded-2xl glass-scrollbar sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-2rem)] sm:w-[24rem]"
+      className="glass-panel absolute inset-x-2 bottom-[calc(0.5rem+var(--stage-safe-bottom,0px))] flex max-h-[72%] flex-col overflow-y-auto overscroll-contain rounded-2xl glass-scrollbar sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-2rem)] sm:w-[24rem]"
       style={{ zIndex: "var(--z-hud)", background: "var(--bg-panel-strong)", color: "var(--text)" }}
       initial={{ opacity: 0, y: 24, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}

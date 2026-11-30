@@ -34,7 +34,7 @@ export default function TrailControls({ progress, scrollProgress, stops, onSeek 
   };
 
   return (
-    <div data-tour="journey-controls" className="absolute inset-x-4 bottom-2 z-40 mx-auto flex max-w-xs items-center gap-1.5 rounded-full bg-slate-900/75 p-1 sm:bottom-3">
+    <div data-tour="journey-controls" className="absolute inset-x-4 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto flex max-w-xs items-center gap-1.5 rounded-full bg-slate-900/75 p-1 sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
       <button type="button" className={ARROW} onClick={() => step(-1)} aria-label="Previous stop">
         <ChevronLeft className="size-4" strokeWidth={3} />
       </button>

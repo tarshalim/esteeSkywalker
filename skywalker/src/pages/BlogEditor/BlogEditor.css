@@ -475,10 +475,12 @@
 }
 
 /* Centered with auto margins, not translateX(-50%): framer-motion's `y`
-   animation writes its own inline transform, which would clobber that. */
+   animation writes its own inline transform, which would clobber that.
+   Sits above the scrapbook's fixed bottom dock (Paper / Elements / Undo),
+   which it used to cover. */
 .editor-toast {
   position: fixed;
-  bottom: calc(2rem + env(safe-area-inset-bottom));
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
   left: 1rem;
   right: 1rem;
   margin-inline: auto;
@@ -497,7 +499,9 @@
 
 @media (max-width: 640px) {
   .editor-page {
-    padding: 6.25rem 0.75rem 4rem;
+    /* The bottom clears the scrapbook's fixed dock (plus the home
+       indicator), so the end of the page can still be scrolled into reach. */
+    padding: 6.25rem 0.75rem calc(5.5rem + env(safe-area-inset-bottom));
   }
 
   .editor-topbar {

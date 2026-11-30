@@ -705,8 +705,16 @@ export default function GlobeExplorer({
     });
   }, [runCardAction, selectedStoryPin, handleCloseCard]);
 
+  // On phones the card is a bottom sheet; the dock (and the homepage's
+  // "Back to stories" button) step aside for it in CSS, keyed on this class.
+  const isCardOpen = Boolean(selectedStoryPin && !pendingPin);
+
   return (
-    <div className={`globe-explorer globe-explorer--${variant}${showGallery ? "" : " globe-explorer--no-gallery"}`}>
+    <div
+      className={`globe-explorer globe-explorer--${variant}${showGallery ? "" : " globe-explorer--no-gallery"}${
+        isCardOpen ? " globe-explorer--card-open" : ""
+      }`}
+    >
       <div ref={stageRef} className="globe-explorer-stage" data-tour="globe">
         <div className="globe-pin-dock" data-tour="pin-dock">
           <PinDropButton
@@ -760,7 +768,7 @@ export default function GlobeExplorer({
           />
         </ErrorBoundary>
         <AnimatePresence>
-          {selectedStoryPin && !pendingPin && (
+          {isCardOpen && (
             <PinQuickCard
               key={selectedStoryPin.id}
               pin={selectedStoryPin}

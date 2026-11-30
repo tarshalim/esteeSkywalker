@@ -170,7 +170,9 @@ export default function Landing() {
         )}
       </AnimatePresence>
 
-      <TourBanner />
+      {/* Held back while the globe fills the screen: pinned to the bottom it
+          covered the pin dock, "Back to stories" and the location sheet. */}
+      <TourBanner hidden={Boolean(inGlobe)} />
     </div>
   );
 }

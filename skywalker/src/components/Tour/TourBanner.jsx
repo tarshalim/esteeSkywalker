@@ -7,13 +7,16 @@ import "./Tour.css";
  * Opt-in prompt for first-time visitors. Answering either way records the
  * choice (see lib/tour.jsx), so returning users aren't asked again; the nav's
  * ? button restarts the tour on demand.
+ *
+ * @param {boolean} hidden - keep the offer back for now (it comes back when
+ *   this turns false); the page uses it while its own bottom controls need room.
  */
-export default function TourBanner() {
+export default function TourBanner({ hidden = false }) {
   const { shouldOffer, start, dismissOffer } = useTour();
 
   return (
     <AnimatePresence>
-      {shouldOffer && (
+      {shouldOffer && !hidden && (
         <motion.aside
           className="tour-banner glass-panel"
           aria-label="Guided tour"

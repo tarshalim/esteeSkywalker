@@ -190,7 +190,9 @@
     min-height: 44px;
   }
   .blog-detail-canvas {
-    margin: 0.75rem 0.75rem 4rem;
+    /* Room below the post for the fixed music disc (54px + its 14px inset
+       + the home indicator), so it never sits on the post's last lines. */
+    margin: 0.75rem 0.75rem calc(5rem + env(safe-area-inset-bottom));
     padding: 1.5rem 1.1rem;
     border-radius: 1rem;
     box-shadow: 0 16px 40px var(--shadow-color);
