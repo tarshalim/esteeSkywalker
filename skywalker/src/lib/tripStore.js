@@ -3,6 +3,7 @@ import { supabase, unwrap } from "./supabase";
 import { notifyDataChanged } from "./liveSync";
 import { deleteOrphanedMedia } from "./files";
 import { sortStops, validateTrip } from "./hierarchy";
+import { roundPublicCoord } from "./geo";
 import { MOCK_KEYS, cascadeTripDelete, cascadeTripLocation } from "./mockCascades";
 
 // Trips API: Supabase `trips` + `trip_companions` + `trip_stops` when
@@ -101,8 +102,9 @@ function normalizeStops(stops = []) {
     country: (s.country ?? "").trim(),
     countryCode: (s.countryCode ?? "").trim().toUpperCase(),
     continent: (s.continent ?? "").trim(),
-    lat: toCoord(s.lat),
-    lng: toCoord(s.lng),
+    // Stored (and public) to ~1 km (geo.roundPublicCoord).
+    lat: roundPublicCoord(toCoord(s.lat)),
+    lng: roundPublicCoord(toCoord(s.lng)),
     startDate: s.startDate,
     endDate: s.endDate || s.startDate,
     sequenceOrder: i,

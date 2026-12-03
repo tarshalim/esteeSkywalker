@@ -16,15 +16,159 @@
   max-height: 85vh;
   background: var(--bg-elevated);
   border-radius: 1rem;
-  overflow: hidden;
+  /* The Info panel can make it taller than the screen: scroll inside. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 2px solid var(--border-strong);
+}
+
+/* Photo area: holds the swipe layer, prev/next buttons and the counter. */
+.photo-lightbox-media {
+  position: relative;
+  background: #0b1220;
+}
+
+.photo-lightbox-swipe {
+  /* Horizontal drags page; vertical ones still scroll the card. */
+  touch-action: pan-y;
+}
+.photo-lightbox-swipe img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.photo-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(8px);
+  color: #0f172a;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  z-index: 2;
+}
+.photo-lightbox-nav:hover {
+  background: rgba(255, 255, 255, 0.92);
+}
+.photo-lightbox-nav:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+.photo-lightbox-nav.is-prev {
+  left: 0.75rem;
+}
+.photo-lightbox-nav.is-next {
+  right: 0.75rem;
+}
+
+.photo-lightbox-count {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-lightbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1rem;
+}
+
+.photo-lightbox-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-lightbox-action:hover:not(:disabled) {
+  border-color: var(--blue);
+}
+.photo-lightbox-action.is-active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.photo-lightbox-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.photo-lightbox-action:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.photo-lightbox-status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.photo-lightbox-status:empty {
+  display: none;
+}
+
+.photo-lightbox-info {
+  margin: 0 1.25rem 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+.photo-lightbox-info dl {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.photo-lightbox-info-row {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+.photo-lightbox-info-row dt {
+  color: var(--text-muted);
+}
+.photo-lightbox-info-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.photo-lightbox-info-empty {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 .photo-lightbox-card img {
   display: block;
   width: 100%;
   max-height: 70vh;
-  object-fit: cover;
+  /* Whole photo, uncropped, on the dark media backdrop. */
+  object-fit: contain;
 }
 
 .photo-lightbox-meta {
@@ -107,5 +251,21 @@
     height: 44px;
     top: 0.5rem;
     right: 0.5rem;
+  }
+  .photo-lightbox-actions {
+    padding: 0 1rem 1rem;
+  }
+  /* Three equal 44px buttons across the card. */
+  .photo-lightbox-action {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.5rem;
+  }
+  .photo-lightbox-info {
+    margin: 0 1rem 1rem;
+  }
+  .photo-lightbox-info-row {
+    grid-template-columns: 5rem 1fr;
   }
 }

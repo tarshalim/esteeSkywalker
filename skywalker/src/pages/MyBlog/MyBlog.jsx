@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link, useNavigate } from "react-router-dom";
 import { FileClock } from "lucide-react";
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useTransform } from "framer-motion";
-import { getBlogs, upsertBlog } from "../../lib/blogStore";
+import { getBlogs, isPublished, upsertBlog } from "../../lib/blogStore";
 import { getTrips } from "../../lib/tripStore";
 import { companionOptions, companionsForPost, tripsReferencedBy } from "../../lib/hierarchy";
 import { useAuth } from "../../lib/auth";
@@ -96,7 +96,7 @@ export default function MyBlog() {
   // Drafts live on their own page; the trail is published stories only. Filter
   // options still come from both, so a place you're drafting is already listed.
   const { countries, cities } = useMemo(() => locationOptions(allBlogs), [allBlogs]);
-  const published = useMemo(() => allBlogs.filter((b) => b.status !== "draft"), [allBlogs]);
+  const published = useMemo(() => allBlogs.filter(isPublished), [allBlogs]);
   const draftCount = allBlogs.length - published.length;
   // Trip tier: trips with a published post in the chosen place/dates. People:
   // everyone on the chosen trip, else on any of those trips.

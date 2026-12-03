@@ -5,7 +5,7 @@ A travel journal you lay out like a scrapbook. Write stories on a free-form canv
 3D globe, group them into multi-stop trips, and browse every photo in a gallery.
 Readers can comment and react to each section of a story.
 
-Built with React 19, Vite 6, Tailwind 4, react-globe.gl / three.js and Supabase.
+Built with React 19, Vite 6, Tailwind 4, MapLibre GL JS (OpenFreeMap tiles) and Supabase.
 It also installs as a PWA (iOS and Android).
 
 ## Quick start
@@ -82,11 +82,113 @@ editor that shipped differs, and the note at the top lists how.
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run pwa-assets` | Regenerate PWA icons and splash screens in `public/pwa/` from `art/brand/logo.png` |
 | `npm run scrapbook-art` | Cut the sticker sheets in `art/sheets/*.svg` into `public/scrapbook/` and update `src/data/scrapbookArt.json` |
+| `npm run photo-map` | Publish your allowlisted photos to the `/globe` photo map (see [Photo map](#photo-map)) |
+| `npm run photo-privacy:audit -- --list <objects.json>` | Read-only report of stored files that still carry GPS (see [Photo privacy](#photo-privacy)) |
 
 Unit tests sit next to the module they cover (`src/lib/geo.js` → `src/lib/geo.test.js`)
 and import `describe`/`it`/`expect` from `vitest` explicitly. CI
 ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs `npm ci` → `lint` →
 `build` → `test` on Ubuntu for every push to `main` and every PR.
+
+## Photo map
+
+`/globe` shows a heatmap of your photos, a sheet of them by day, and a
+Places screen. Those photos come from a file you publish with
+`npm run photo-map`, not from the gallery. Until you publish one,
+`npm run dev` shows generated sample data (never included in a build).
+
+### Adding your own photos
+
+1. **Put the photos in a folder outside the repo** (for example
+   `C:/Users/you/Pictures/photo-map-source`). Phone exports (JPEG, HEIC) and
+   Google Takeout folders both work; Takeout's `.json` sidecars are read
+   when a photo's own EXIF has no location or date. (`photo-map-source/`
+   inside the repo is gitignored too, but outside is safer.)
+2. **Copy `photo-map.config.example.json` to `photo-map.config.json`**
+   (gitignored) and set:
+   - `sourceDir`: that folder.
+   - `allowlist`: the photos to publish, as paths relative to `sourceDir`.
+     `*` matches within a folder, `**` any folders (`"2025/japan/*.HEIC"`,
+     `"best/**"`). Or list them one per line in a text file and set
+     `allowlistFile`. **Nothing else is ever published.**
+   - `hiddenZones`: places never to show, such as home and work:
+     `{ "name": "Home", "lat": …, "lng": …, "radiusKm": 1.5 }`. The radius
+     must be at least 1 km (the import refuses smaller ones).
+3. **Dry run:** `npm run photo-map -- --dry-run`. It prints what would be
+   published, grouped by place, and every photo it skipped with the reason:
+   not on the allowlist (counted, never opened), no GPS, no date, inside a
+   hidden zone, unsupported (videos), or unreadable. Nothing is written.
+4. **Publish:** `npm run photo-map`. The first run downloads GeoNames place
+   names once (~2.5 MB, into `scripts/.cache/`); after that it works
+   offline.
+5. **Review** with `npm run dev` → `/globe` before committing anything:
+   `public/photo-map/` is gitignored until you remove that line from
+   `.gitignore`.
+
+Re-running is safe: unchanged photos aren't re-encoded, ids stay the same
+(kept in the gitignored `photo-map.manifest.json`), and photos you take off
+the allowlist disappear from `public/photo-map/`.
+
+### What gets published, and what doesn't
+
+- **Position:** hidden zones are checked on each photo's true position;
+  survivors are rounded to 2 decimals (about 1 km), and the rounded point is
+  checked against the zones again. No other offset is added.
+- **Date only:** `takenAt` is a day (`2025-04-23`), never a time; output
+  files are named by random id, not by date or original name.
+- **Images:** re-encoded to WebP with sharp (full size ≤ 2048 px, 256 px
+  square thumbnails) with no EXIF, GPS, XMP or camera data; rotated upright
+  first. HEIC is converted with `heic-convert`.
+- **Place names:** the nearest city or regional seat from GeoNames
+  (CC BY 4.0), credited in the map's attribution line.
+
+## Photo privacy
+
+**New uploads** (gallery, post covers, canvas photos) are cleaned in the
+browser before they're stored ([src/lib/stripMetadata.js](src/lib/stripMetadata.js)):
+JPEG, PNG and WebP lose their EXIF/GPS/XMP/IPTC losslessly (JPEGs keep only
+their orientation, so they stay upright); other photo formats are
+re-encoded to JPEG, or refused if the browser can't. The date and location
+used to place a photo on the globe are still read from the original first.
+Videos are stored as they are.
+
+**Files stored before this** can still carry GPS. Check them (read-only):
+
+```sh
+# storage listing, e.g. from the Supabase SQL editor, saved as objects.json:
+#   select name, metadata->>'mimetype' as type from storage.objects where bucket_id = 'media';
+npm run photo-privacy:audit -- --list objects.json
+node scripts/photo-privacy/audit-git.mjs   # anything committed to git
+```
+
+Clean them with `scripts/photo-privacy/strip-existing.mjs`. Without
+`--apply` it only checks. With `--apply` it backs every original up to
+`~/skywalker-photo-backups/<run>/` (outside the repo, verified by SHA-256),
+uploads a GPS-free copy to the **same path** (URLs don't change), and
+re-downloads it to check. It needs `SUPABASE_SERVICE_ROLE_KEY` set in your
+shell for that run only (never in `.env`, never committed), and refuses to
+run on everything until you've tried a few (`--limit 3`).
+
+**Restore** from a run's backup:
+
+```sh
+node scripts/photo-privacy/restore-originals.mjs --manifest ~/skywalker-photo-backups/<run>/manifest.json --apply
+```
+
+**Coordinates in the database** are saved to 2 decimals (about 1 km) for
+pins, posts, trip stops and gallery photos (`roundPublicCoord` in
+[src/lib/geo.js](src/lib/geo.js)), so a photo's exact GPS is never stored.
+Rows saved before that are rounded by
+`scripts/photo-privacy/round-coordinates.mjs`: it previews how far each one
+moves, checks your hidden zones (from `photo-map.config.json`, on your
+machine only) and leaves anything inside one for you to decide; `--apply`
+backs the exact values up to `~/skywalker-photo-backups/db-<time>/` first,
+and `--restore <that>/rows.json --apply` undoes it.
+
+**Unused uploads** can be removed with
+`scripts/photo-privacy/delete-orphans.mjs --only <path,…>`: each file is
+re-checked against every table, backed up (verified), then deleted;
+`restore-originals.mjs` puts them back.
 
 ## Routes
 

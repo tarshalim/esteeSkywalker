@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
+import { useBlocker, useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, BookmarkPlus, Eye, LayoutTemplate, LoaderCircle, Send, Trash2 } from "lucide-react";
 import { getBlogById, upsertBlog, deleteBlog, getTemplates, getTemplateById, saveTemplate, deleteTemplate } from "../../lib/blogStore";
@@ -38,6 +38,7 @@ import Select from "../../components/Select/Select";
 import { useDataChanges } from "../../lib/liveSync";
 import { deleteBlogAudio, getBlogMusic } from "../../lib/music";
 import { errorMessage } from "../../lib/errors";
+import { shouldBlockLeave, weatherForDirtyCheck } from "../../lib/unsavedChanges";
 import { accountDisplayName, useAuth } from "../../lib/auth";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import "./BlogEditor.css";
@@ -109,7 +110,6 @@ export default function BlogEditor() {
   const [templateDescription, setTemplateDescription] = useState("");
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [loadState, setLoadState] = useState(isEditMode ? "loading" : "ready"); // loading | ready | missing | error
-  const loadedIdRef = useRef(null);
   const toastTimer = useRef(null);
   const coverInputRef = useRef(null);
   const [exitPromptOpen, setExitPromptOpen] = useState(false);
@@ -126,6 +126,14 @@ export default function BlogEditor() {
   const canvasBaselineRef = useRef(null);
   // A template applied to an unsaved post is content even though it reseeds the canvas.
   const templateDirtyRef = useRef(false);
+  // A new post started from a globe pin, trip or stop arrives pre-filled a
+  // moment after it opens. Those fields aren't edits, so the field baseline is
+  // re-taken once they land (each bump of `baselineTick`).
+  const [baselineTick, setBaselineTick] = useState(0);
+  const prefillingRef = useRef(false);
+  // Set by the editor's own exits, which have already saved, discarded or
+  // deleted, so the navigation guard lets them through.
+  const leavingRef = useRef(false);
 
   useEffect(() => {
     getTemplates()
@@ -169,9 +177,15 @@ export default function BlogEditor() {
   useEffect(() => {
     if (!countryFromCoordsRef.current || !coords || countries.length === 0) return;
     countryFromCoordsRef.current = false;
-    if (country) return;
-    const match = findCountryForPoint(coords.lat, coords.lng, countries);
-    if (match) setCountry({ code: match.code, name: match.name });
+    if (!country) {
+      const match = findCountryForPoint(coords.lat, coords.lng, countries);
+      if (match) setCountry({ code: match.code, name: match.name });
+    }
+    // The country a pre-filled pin implies is part of the pre-fill.
+    if (prefillingRef.current) {
+      prefillingRef.current = false;
+      setBaselineTick((t) => t + 1);
+    }
   }, [coords, countries, country]);
 
   // Search pick, "Current location", globe pick — or null to clear. A new
@@ -192,19 +206,14 @@ export default function BlogEditor() {
   };
 
   useEffect(() => {
+    // App keys each page by its path, so this runs once per editor instance:
+    // another post (or /blogs/new) gets a fresh editor, never this one's state.
     if (isEditMode) {
-      // Saving a new draft swaps the URL to /blogs/edit/:id; the editor is
-      // already holding that post, so re-fetching would only clobber edits
-      // typed since the save.
-      if (id === loadedIdRef.current) return;
       let cancelled = false;
-      fieldsBaselineRef.current = null;
-      setLoadState("loading");
       getBlogById(id)
         .then((blog) => {
           if (cancelled) return;
           if (!blog) return setLoadState("missing");
-          loadedIdRef.current = blog.id;
           setBlogId(blog.id);
           setAuthorName(blog.authorName ?? null);
           setTitle(blog.title ?? "");
@@ -264,8 +273,8 @@ export default function BlogEditor() {
     const tripParam = searchParams.get("trip");
     const stopParam = searchParams.get("stop");
     const pinLoaded = pinId ? startAtPin(pinId) : null;
-    if (tripParam) {
-      getTripById(tripParam)
+    const tripLoaded = tripParam
+      ? getTripById(tripParam)
         .then(async (trip) => {
           if (!trip) return;
           applyTrip(trip);
@@ -277,7 +286,15 @@ export default function BlogEditor() {
             applyStop(trip, stop);
           }
         })
-        .catch((err) => console.error("Failed to load trip", err));
+        .catch((err) => console.error("Failed to load trip", err))
+      : null;
+    // Re-take the baseline once the pre-fill is in, and again after the
+    // country it implies is filled (that waits for the country outlines).
+    if (pinLoaded || tripLoaded) {
+      Promise.all([pinLoaded, tripLoaded]).then(() => {
+        prefillingRef.current = countryFromCoordsRef.current;
+        setBaselineTick((t) => t + 1);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -397,7 +414,7 @@ export default function BlogEditor() {
       isDateRange && endDate,
       city,
       vibes,
-      weather,
+      weatherForDirtyCheck(weather),
       music,
     ]);
 
@@ -406,6 +423,12 @@ export default function BlogEditor() {
     if (loadState === "ready" && fieldsBaselineRef.current === null) fieldsBaselineRef.current = fieldsSnapshot();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadState]);
+
+  // …and again once a new post's pre-fill (pin, trip, stop) has rendered.
+  useEffect(() => {
+    if (baselineTick > 0) fieldsBaselineRef.current = fieldsSnapshot();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baselineTick]);
 
   const isDirty = () =>
     templateDirtyRef.current ||
@@ -432,6 +455,18 @@ export default function BlogEditor() {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
+
+  // Any other way off the page (browser Back/Forward, the tour, a link) is
+  // held for the same dialog as the Back button.
+  const blocker = useBlocker(
+    useCallback((nav) => shouldBlockLeave(nav, { leaving: leavingRef.current, isDirty: () => isDirtyRef.current() }), [])
+  );
+  const leaveBlocked = blocker.state === "blocked";
+  // The editor's own exits: the edits are already saved, discarded or deleted.
+  const leave = (to, options) => {
+    leavingRef.current = true;
+    navigate(to, options);
+  };
 
   const showToast = (text) => {
     setToast(text);
@@ -637,7 +672,6 @@ export default function BlogEditor() {
       // A stop only means something inside the trip it belongs to.
       const savedStopId = savedTripId && savedTripId === effectiveTripId ? effectiveStopId || null : null;
       const saved = await upsertBlog({ ...buildPayload(nextStatus), pinId, tripId: savedTripId, stopId: savedStopId });
-      loadedIdRef.current = saved.id;
       setBlogId(saved.id);
       setAuthorName(saved.authorName ?? null);
       setStatus(saved.status);
@@ -672,7 +706,14 @@ export default function BlogEditor() {
   const handleExitSave = async () => {
     setExitError(null);
     const saved = await persist(isPublished ? "published" : "draft", setExitError);
-    if (saved) navigate(isPublished ? `/blogs/${saved.id}` : "/blogs/drafts");
+    if (!saved) return;
+    // A held navigation (browser Back, …) goes where it was headed.
+    if (leaveBlocked) {
+      leavingRef.current = true;
+      blocker.proceed();
+    } else {
+      leave(isPublished ? `/blogs/${saved.id}` : "/blogs/drafts");
+    }
   };
 
   // An upload that was never saved is orphaned once it's replaced, removed or discarded.
@@ -688,13 +729,20 @@ export default function BlogEditor() {
   const handleExitDiscard = () => {
     discardUnsavedUpload(music);
     setExitPromptOpen(false);
-    navigate("/blogs");
+    if (leaveBlocked) {
+      leavingRef.current = true;
+      blocker.proceed();
+    } else {
+      leave("/blogs");
+    }
   };
 
+  // "Keep Editing": a held navigation is cancelled, so the URL stays put.
   const closeExitPrompt = useCallback(() => {
     setExitPromptOpen(false);
     setExitError(null);
-  }, []);
+    if (blocker.state === "blocked") blocker.reset();
+  }, [blocker]);
 
   const closeDeleteDialog = useCallback(() => {
     setDeleteOpen(false);
@@ -716,7 +764,7 @@ export default function BlogEditor() {
     // deleteBlog removed the saved track; an upload made since would be orphaned.
     discardUnsavedUpload(music);
     // Replace, so Back doesn't land on the editor of a post that no longer exists.
-    navigate(isPublished ? "/blogs" : "/blogs/drafts", {
+    leave(isPublished ? "/blogs" : "/blogs/drafts", {
       replace: true,
       state: { flash: `Deleted “${title.trim() || "Untitled Blog Post"}”` },
     });
@@ -728,7 +776,7 @@ export default function BlogEditor() {
       return;
     }
     const saved = await persist("published");
-    if (saved) navigate(`/blogs/${saved.id}`);
+    if (saved) leave(`/blogs/${saved.id}`);
   };
 
   // Built from the same payload a save sends, so the preview is the post as saved.
@@ -1014,6 +1062,7 @@ export default function BlogEditor() {
             onChange={handleMusicChange}
             onError={showToast}
             onTrimErrorChange={setMusicTrimError}
+            muted={Boolean(preview)}
           />
         </div>
 
@@ -1104,7 +1153,7 @@ export default function BlogEditor() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {exitPromptOpen && (
+        {(exitPromptOpen || leaveBlocked) && (
           <UnsavedChangesDialog
             saveLabel={isPublished ? "Save Changes" : "Save as Draft"}
             saving={saving}

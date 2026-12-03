@@ -48,16 +48,32 @@ export function centroidForCountryCode(code, countryFeatures) {
   return feature ? getFeatureCentroid(feature) : null;
 }
 
-/** Escapes text for react-globe.gl's HTML-string tooltips. */
+/**
+ * Coordinates are stored (and so published) to 2 decimal places, about
+ * 1 km: enough to put a pin, post or photo in the right part of town
+ * without pointing at a doorstep. Half away from zero; never "-0";
+ * null/blank stays as it is.
+ */
+export const PUBLIC_COORD_DECIMALS = 2;
+export function roundPublicCoord(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return value ?? null;
+  const f = 10 ** PUBLIC_COORD_DECIMALS;
+  const r = (Math.sign(value) * Math.round(Math.abs(value) * f)) / f;
+  return r === 0 ? 0 : r;
+}
+
+/** A copy of `point` with rounded lat/lng (other fields kept); falsy passes through. */
+export const roundPublicPoint = (point) =>
+  point ? { ...point, lat: roundPublicCoord(point.lat), lng: roundPublicCoord(point.lng) } : point;
+
+/** Escapes text for the globe's HTML-string tooltips. */
 export function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 /**
- * Great-circle angular distance between two lat/lng points, in degrees.
- * Used instead of an exact bounding box because react-globe.gl (an orthographic-ish
- * perspective camera orbiting a sphere) has no built-in `getBounds()` like Mapbox/Leaflet —
- * "what's currently in view" is approximated from camera center + zoom instead.
+ * Great-circle angular distance between two lat/lng points, in degrees
+ * (fly-to durations, the far-side test in isPointInView, nearby pins).
  */
 export function angularDistanceDeg(lat1, lng1, lat2, lng2) {
   const phi1 = lat1 * DEG2RAD;
@@ -146,13 +162,9 @@ export function featureView(feature) {
 }
 
 /**
- * Maps camera altitude (react-globe.gl's `pointOfView().altitude`, roughly
- * "globe radii above the surface") to a visible angular radius in degrees.
- *
- * This is a heuristic, not a physically exact frustum projection: at the default
- * altitude (~2.5) most of the front-facing hemisphere is visible, and it narrows
- * as the user zooms in. Tune the multiplier/clamp if pins feel like they
- * disappear too early/late for your camera FOV.
+ * Maps camera altitude (globe radii above the surface, see lib/mapCamera)
+ * to a visible angular radius in degrees. A heuristic, used only when a
+ * viewport has no `bounds` (the globe always reports them).
  */
 function visibleRadiusDeg(altitude) {
   const raw = altitude * 55;
@@ -166,6 +178,14 @@ function visibleRadiusDeg(altitude) {
  */
 export function isPointInView(pointOfView, lat, lng) {
   if (!pointOfView) return true;
+  // The MapLibre globe reports its real visible bounds; the far-side cutoff
+  // still applies, since a zoomed-out globe's bounds span the whole world.
+  if (pointOfView.bounds) {
+    const { west, south, east, north } = pointOfView.bounds;
+    if (lat < south || lat > north) return false;
+    const inLng = west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
+    return inLng && angularDistanceDeg(pointOfView.lat, pointOfView.lng, lat, lng) <= 89.5;
+  }
   const radius = Math.min(visibleRadiusDeg(pointOfView.altitude), 89.5);
   return angularDistanceDeg(pointOfView.lat, pointOfView.lng, lat, lng) <= radius;
 }

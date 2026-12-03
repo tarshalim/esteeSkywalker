@@ -1,0 +1,50 @@
+/* The vertical bar between the globe and the photo side panel: a hairline
+   with a taller invisible hit area and a grip pill in the middle. */
+.panel-resizer {
+  position: relative;
+  flex: 0 0 auto;
+  width: 14px;
+  margin: 0 -6px;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.panel-resizer::before {
+  content: "";
+  position: absolute;
+  inset: 0 6px;
+  background: var(--border);
+}
+
+.panel-resizer-grip {
+  position: relative;
+  width: 6px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px var(--shadow-color);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.panel-resizer:hover .panel-resizer-grip,
+.panel-resizer:active .panel-resizer-grip {
+  background: var(--blue);
+  border-color: var(--blue);
+  transform: scaleY(1.15);
+}
+
+.panel-resizer:focus-visible {
+  outline: none;
+}
+.panel-resizer:focus-visible .panel-resizer-grip {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

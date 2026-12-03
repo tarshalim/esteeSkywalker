@@ -177,8 +177,10 @@ function MusicPicker({ onPick, onCancel, onError }) {
  * object (see lib/music.js) or null. The editor owns storage cleanup, since a
  * replaced file may still be the saved one. onTrimErrorChange reports an
  * unsaveable start/end time (or null) so the editor can block saving.
+ * `muted` unmounts the preview player (the post Preview plays the track
+ * itself, and the editor stays mounted underneath it).
  */
-export default function BackgroundMusicField({ value, onChange, onError, onTrimErrorChange }) {
+export default function BackgroundMusicField({ value, onChange, onError, onTrimErrorChange, muted = false }) {
   const [replacing, setReplacing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
 
@@ -240,7 +242,7 @@ export default function BackgroundMusicField({ value, onChange, onError, onTrimE
             loopLabel="Loop"
             hint={value.type === "spotify" ? SPOTIFY_TRIM_HINT : "Optional: play only part of the track, e.g. 0:45 to 2:15."}
           />
-          {previewing && <MusicPreview music={value} />}
+          {previewing && !muted && <MusicPreview music={value} />}
         </div>
       ) : (
         <MusicPicker onPick={pick} onCancel={value ? () => setReplacing(false) : null} onError={onError} />

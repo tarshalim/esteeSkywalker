@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
 import { canvasReducer, createInitialState } from "./canvasReducer";
 import { canUndo as computeCanUndo, canRedo as computeCanRedo } from "../../../lib/canvasHistory";
-import { DEFAULT_THEME, dockPatch, dockPayload, makeElementId, nextZIndex } from "../../../lib/canvasElements";
+import { dockPatch, dockPayload, makeElementId, nextZIndex, withPaper } from "../../../lib/canvasElements";
 import { addBeneath, duplicateWithGroups, removeWithGroups, reorderWithinGroup, updateWithGroups, withAttachment } from "../../../lib/canvasGroups";
 import { fitSection, placeInSection, restyleSection } from "../../../lib/canvasSections";
 
@@ -16,7 +16,6 @@ export function useCanvas() {
 
 // No-op edits keep the same doc object so they never take an undo slot.
 const withElements = (d, elements) => (elements === d.elements ? d : { ...d, elements });
-
 export function CanvasProvider({ initialDoc, onDocChange, children }) {
   const [state, dispatch] = useReducer(canvasReducer, initialDoc, createInitialState);
   const doc = state.history.present;
@@ -103,8 +102,9 @@ export function CanvasProvider({ initialDoc, onDocChange, children }) {
         mutate((d) => withElements(d, reorderWithinGroup(d.elements, id, direction)));
       },
 
+      /** A paper style is its own undo step; dragging the tint picker coalesces into one. */
       setPaper(patch) {
-        mutate((d) => ({ ...d, theme: { ...d.theme, paper: { ...(d.theme?.paper ?? DEFAULT_THEME.paper), ...patch } } }));
+        mutate((d) => withPaper(d, patch), "style" in patch ? undefined : "paper:tint");
       },
     };
   }, []);

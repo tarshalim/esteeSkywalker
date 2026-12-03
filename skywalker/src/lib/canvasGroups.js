@@ -72,15 +72,23 @@ function subtreeIds(elements, id) {
   return ids;
 }
 
-/** The parent id an element should have, judged by where its centre sits. */
+/**
+ * The parent id an element should have, judged by where its centre sits.
+ * Only hosts painted beneath it count. That's judged by paint order, not raw
+ * zIndex, which only ranks siblings: an overlay on a collage can have a higher
+ * zIndex than a top-level piece painted above it.
+ */
 function attachTarget(elements, el) {
   if (el.kind === ELEMENT_KIND.COLLAGE) return null;
   const c = center(el);
   const own = subtreeIds(elements, el.id); // never attach to yourself or something you carry
-  const hosts = paintOrder(elements).filter(
+  const painted = paintOrder(elements);
+  const at = painted.findIndex((p) => p.id === el.id); // -1: a new piece, going on top of everything
+  const below = new Set((at < 0 ? painted : painted.slice(0, at)).map((p) => p.id));
+  const hosts = painted.filter(
     (p) =>
       !own.has(p.id) &&
-      (p.id === el.attachedTo || p.zIndex < el.zIndex) &&
+      (p.id === el.attachedTo || below.has(p.id)) &&
       canAttach(p, el) &&
       containsPoint(p, c, p.kind === ELEMENT_KIND.COLLAGE ? ATTACH_MARGIN : 0)
   );
@@ -173,21 +181,24 @@ function carryChildren(elements, prev, next) {
 /**
  * Applies `patch` (object or fn of the element) to one element. A host
  * carries its children along; anything but a collage then re-checks which
- * host, if any, it now sits on. Leaving a host lifts it to the top layer so
- * it can't vanish behind it.
+ * host, if any, it now sits on. Changing host lifts it to the top layer, so it
+ * can't vanish behind the host it left or the pieces already on its new one.
  */
 export function updateWithGroups(doc, id, patch) {
   const prev = doc.elements.find((el) => el.id === id);
   if (!prev) return doc; // late writes (an upload finishing after a delete) are no-ops
-  const next = { ...prev, ...(typeof patch === "function" ? patch(prev) : patch) };
+  const changes = (typeof patch === "function" ? patch(prev) : patch) ?? {};
+  // Re-picking the current value keeps the same doc, so it never takes an undo slot.
+  if (Object.keys(changes).every((key) => Object.is(prev[key], changes[key]))) return doc;
+  const next = { ...prev, ...changes };
   let elements = doc.elements.map((el) => (el.id === id ? next : el));
 
   if (geometryChanged(prev, next)) {
     elements = carryChildren(elements, prev, next);
     const target = attachTarget(elements, next);
     if (next.kind !== ELEMENT_KIND.COLLAGE && target !== (next.attachedTo ?? null)) {
-      const lift = target ? {} : { zIndex: nextZIndex(elements) };
-      elements = elements.map((el) => (el.id === id ? { ...el, attachedTo: target, ...lift } : el));
+      const zIndex = nextZIndex(elements);
+      elements = elements.map((el) => (el.id === id ? { ...el, attachedTo: target, zIndex } : el));
     }
   }
   return { ...doc, elements };

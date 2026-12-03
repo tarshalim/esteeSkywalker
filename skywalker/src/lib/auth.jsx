@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { supabase } from "./supabase";
 import { errorMessage } from "./errors";
+import { ACCOUNT_PATH, returnPathOf } from "./routes";
+import { onWindowReturn } from "./windowReturn";
 import LoadingSpinner from "../components/LoadingSpinner/LoadingSpinner";
 
 const AuthContext = createContext(null);
@@ -20,11 +22,37 @@ export function loginEmail(username) {
   return name.includes("@") ? name : `${name}@${USERNAME_EMAIL_DOMAIN}`;
 }
 
+// A readable message for a failed sign-in or sign-up. Taken usernames come
+// back two ways: GoTrue's "User already registered" when the synthetic email
+// exists, or "Database error saving new user" when `handle_new_user` hits the
+// unique `lower(username)` index (an older account whose username came from a
+// different email, e.g. the pre-username backfill). On sign-up the trigger's
+// insert is the only database write, so that error almost always means a
+// taken name.
+// eslint-disable-next-line react-refresh/only-export-components
+export function authErrorMessage(error, mode) {
+  const message = String(error?.message ?? "");
+  if (/already registered/i.test(message)) return "That username is taken.";
+  if (/invalid login credentials/i.test(message)) return "Wrong username or password.";
+  if (mode === "signup" && /database error saving new user/i.test(message)) {
+    return "That username is taken. Try another one.";
+  }
+  return errorMessage(error);
+}
+
 // The name shown for an account: its trimmed display name, else its username.
 // Same rule as the `stamp_blog_author` trigger, which writes it onto posts.
 // eslint-disable-next-line react-refresh/only-export-components
 export function accountDisplayName(user, username) {
   return user?.user_metadata?.display_name?.trim() || username || null;
+}
+
+// The cached profile, only while it belongs to `userId`. Signing out drops it,
+// so signing back in as the same account waits for a fresh role instead of
+// reusing the one from before (which may have been approved or revoked since).
+// eslint-disable-next-line react-refresh/only-export-components
+export function profileForUser(profile, userId) {
+  return userId && profile?.userId === userId ? profile : null;
 }
 
 // Without Supabase configured there's no auth at all — the localStorage mock
@@ -42,7 +70,9 @@ export function AuthProvider({ children }) {
     // source of truth. A separate getSession().then() raced it and, if it ever
     // rejected, left `loading` true forever (blank protected routes).
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      const nextUser = session?.user ?? null;
+      setUser(nextUser);
+      setProfile((current) => profileForUser(current, nextUser?.id));
       setSessionLoading(false);
     });
     return () => data.subscription.unsubscribe();
@@ -52,22 +82,34 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!supabase || !userId) return;
     let cancelled = false;
-    supabase
-      .from("profiles")
-      .select("role, username")
-      .eq("id", userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) console.error("Failed to load profile role", error);
-        // Fail closed: an unreadable role is treated as pending.
-        if (!cancelled) setProfile({ userId, role: data?.role ?? "pending", username: data?.username ?? null });
-      });
+    const load = (initial) =>
+      supabase
+        .from("profiles")
+        .select("role, username")
+        .eq("id", userId)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (error) {
+            console.error("Failed to load profile role", error);
+            // A failed refresh keeps the role we have; only the first load
+            // fails closed (an unreadable role is treated as pending).
+            if (!initial) return;
+          }
+          setProfile({ userId, role: data?.role ?? "pending", username: data?.username ?? null });
+        });
+    load(true);
+    // Re-read the role when the user comes back to the tab, so a pending
+    // account that was approved meanwhile (or a role a super admin changed)
+    // takes effect without signing out and back in.
+    const off = onWindowReturn(() => load(false));
     return () => {
       cancelled = true;
+      off();
     };
   }, [userId]);
 
-  const ownProfile = userId && profile?.userId === userId ? profile : null;
+  const ownProfile = profileForUser(profile, userId);
   const role = ownProfile?.role ?? null;
   const username = ownProfile?.username || user?.user_metadata?.username || null;
   const isAdmin = role === "admin" || role === "super_admin";
@@ -112,7 +154,7 @@ export function RequireAuth({ children }) {
   const location = useLocation();
   // A spinner, not null: protected pages used to sit blank during the session check.
   if (loading) return <LoadingSpinner fullPage label="Checking your account…" />;
-  if (!canEdit) return <Navigate to="/account" replace state={{ from: location.pathname }} />;
+  if (!canEdit) return <Navigate to={ACCOUNT_PATH} replace state={{ from: returnPathOf(location) }} />;
   return children;
 }
 

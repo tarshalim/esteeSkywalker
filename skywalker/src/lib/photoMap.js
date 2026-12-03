@@ -1,0 +1,182 @@
+// The photo map's data: imported, allowlisted photos (scripts/photo-map),
+// published as one GeoJSON file. Pure helpers, tested without a browser.
+//
+// File format (public/photo-map/photos.geojson):
+//
+//   { "type": "FeatureCollection",
+//     "meta": { "version": 1, "imageBase": "/photo-map/img/", "thumbBase": "/photo-map/thumb/", "ext": "webp" },
+//     "features": [
+//       { "type": "Feature",
+//         "geometry": { "type": "Point", "coordinates": [103.82, 1.35] },   // rounded to 2 dp at import
+//         "properties": { "id": "8f0c…", "takenAt": "2025-04-23", "placeName": "Singapore", "caption": "…" } } ] }
+//
+// Dates only, never times. Image URLs are built from the id (imageBase +
+// id + "." + ext); a feature may instead carry its own `imageUrl` /
+// `thumbnailUrl` (the dev sample data does).
+
+/**
+ * @typedef {object} PhotoPoint
+ * @property {string} id
+ * @property {string} imageUrl
+ * @property {string} thumbnailUrl
+ * @property {number} lat
+ * @property {number} lng
+ * @property {string} takenAt - "YYYY-MM-DD"
+ * @property {string} placeName
+ * @property {string} [caption]
+ */
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DEFAULT_META = { imageBase: "/photo-map/img/", thumbBase: "/photo-map/thumb/", ext: "webp" };
+
+const isLat = (v) => Number.isFinite(v) && v >= -90 && v <= 90;
+const isLng = (v) => Number.isFinite(v) && v >= -180 && v <= 180;
+
+/**
+ * Valid photos from a photo-map collection, newest day first. Malformed
+ * features (bad id, date or position, duplicate id) are skipped, not fatal.
+ * @returns {PhotoPoint[]}
+ */
+export function parsePhotoCollection(collection) {
+  if (collection?.type !== "FeatureCollection" || !Array.isArray(collection.features)) {
+    throw new Error("Not a photo map file (expected a GeoJSON FeatureCollection).");
+  }
+  const meta = { ...DEFAULT_META, ...(collection.meta ?? {}) };
+  const seen = new Set();
+  const photos = [];
+  for (const feature of collection.features) {
+    const p = feature?.properties ?? {};
+    const [lng, lat] = feature?.geometry?.type === "Point" ? feature.geometry.coordinates ?? [] : [];
+    const id = typeof p.id === "string" ? p.id : "";
+    if (!id || seen.has(id) || !DATE_RE.test(p.takenAt ?? "") || !isLat(lat) || !isLng(lng)) continue;
+    seen.add(id);
+    photos.push({
+      id,
+      imageUrl: typeof p.imageUrl === "string" ? p.imageUrl : `${meta.imageBase}${id}.${meta.ext}`,
+      thumbnailUrl: typeof p.thumbnailUrl === "string" ? p.thumbnailUrl : `${meta.thumbBase}${id}.${meta.ext}`,
+      lat,
+      lng,
+      takenAt: p.takenAt,
+      placeName: typeof p.placeName === "string" ? p.placeName : "",
+      ...(typeof p.caption === "string" && p.caption ? { caption: p.caption } : {}),
+    });
+  }
+  // Newest day first; within a day, file order (the import keeps capture order).
+  return photos
+    .map((photo, i) => ({ photo, i }))
+    .sort((a, b) => (a.photo.takenAt === b.photo.takenAt ? a.i - b.i : a.photo.takenAt < b.photo.takenAt ? 1 : -1))
+    .map(({ photo }) => photo);
+}
+
+/**
+ * Lean GeoJSON for the map's heatmap/dot source: only the photo's index in
+ * `photos` and its day, so 30,000 points stay light in the map's worker.
+ */
+export function photoSourceData(photos) {
+  return {
+    type: "FeatureCollection",
+    features: photos.map((photo, i) => ({
+      type: "Feature",
+      properties: { i, d: photo.takenAt },
+      geometry: { type: "Point", coordinates: [photo.lng, photo.lat] },
+    })),
+  };
+}
+
+/** Photos grouped by day, and the days newest first. */
+export function groupByDate(photos) {
+  const byDate = new Map();
+  for (const photo of photos) {
+    if (!byDate.has(photo.takenAt)) byDate.set(photo.takenAt, []);
+    byDate.get(photo.takenAt).push(photo);
+  }
+  return { byDate, dates: [...byDate.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0)) };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "23 Apr 2025" from "2025-04-23" (no Date parsing, so no time-zone shifts). */
+export function formatPhotoDate(day) {
+  if (!DATE_RE.test(day ?? "")) return "";
+  const [y, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/**
+ * Bounding box of some photos as [[west, south], [east, north]], or null.
+ * Spans crossing the antimeridian take the narrower way round.
+ */
+export function photoBounds(photos) {
+  if (!photos.length) return null;
+  let south = 90;
+  let north = -90;
+  const lngs = [];
+  for (const p of photos) {
+    south = Math.min(south, p.lat);
+    north = Math.max(north, p.lat);
+    lngs.push(p.lng);
+  }
+  lngs.sort((a, b) => a - b);
+  // The widest gap between neighbouring longitudes is where the box doesn't go.
+  let gap = 360 - (lngs[lngs.length - 1] - lngs[0]);
+  let west = lngs[0];
+  let east = lngs[lngs.length - 1];
+  for (let i = 1; i < lngs.length; i += 1) {
+    const g = lngs[i] - lngs[i - 1];
+    if (g > gap) {
+      gap = g;
+      west = lngs[i];
+      east = lngs[i - 1] + 360;
+    }
+  }
+  return [
+    [west, south],
+    [east, north],
+  ];
+}
+
+export const UNNAMED_PLACE = "Unnamed place";
+
+// Typed-array sort: numeric without a comparator, several times faster on
+// the tens of thousands of values a big place has.
+const median = (values) => {
+  const sorted = Float64Array.from(values).sort();
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+/**
+ * Photos grouped by place name, busiest first (then A–Z): each place's
+ * count, a representative point (the median position, so one far-off photo
+ * doesn't drag it into the sea), and its newest photo as the cover.
+ * `photos` are newest first (parsePhotoCollection), so the first one seen
+ * is the cover.
+ * @returns {{ name: string, count: number, lat: number, lng: number, cover: PhotoPoint, photos: PhotoPoint[] }[]}
+ */
+export function groupPlaces(photos) {
+  const byName = new Map();
+  for (const photo of photos) {
+    const name = photo.placeName || UNNAMED_PLACE;
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(photo);
+  }
+  return [...byName.entries()]
+    .map(([name, list]) => ({
+      name,
+      count: list.length,
+      lat: median(list.map((p) => p.lat)),
+      lng: median(list.map((p) => p.lng)),
+      cover: list[0],
+      photos: list,
+    }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** "1 item", "23,030 items". */
+export const formatItemCount = (n) => `${new Intl.NumberFormat("en").format(n)} item${n === 1 ? "" : "s"}`;
+
+/** Centre of a bounds box, longitude wrapped to [-180, 180). */
+export function boundsCenter([[west, south], [east, north]]) {
+  const lng = (west + east) / 2;
+  return { lat: (south + north) / 2, lng: ((((lng + 180) % 360) + 360) % 360) - 180 };
+}

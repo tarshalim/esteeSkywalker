@@ -1,0 +1,183 @@
+/* Full screen below TopNav on phones and tablets; over the photo side panel
+   on desktop, so the globe stays visible while it flies. */
+.places-view {
+  position: absolute;
+  inset: var(--nav-bottom) 0 0 0;
+  z-index: calc(var(--z-hud) + 3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-elevated);
+  color: var(--text);
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .places-view {
+    left: auto;
+    width: var(--photo-panel-width, 400px);
+    box-shadow: -6px 0 24px rgba(15, 23, 42, 0.12);
+  }
+}
+
+/* Back · centred "Places" · menu, like a phone photo map. */
+.places-view-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.places-view-header h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+.places-view-header h1:focus {
+  outline: none;
+}
+.places-view-header .globe-control {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+.places-view-header-gap {
+  width: 48px;
+}
+
+/* The rounded map card. */
+.places-preview {
+  position: relative;
+  margin: 4px 16px 12px;
+  aspect-ratio: 1.65;
+  max-height: 260px;
+  width: calc(100% - 32px);
+  border-radius: 28px;
+  overflow: hidden;
+  background: #94d4f0;
+  isolation: isolate;
+}
+.places-preview-map {
+  position: absolute;
+  inset: 0;
+}
+.places-preview .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+.places-preview .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 1px 10px 1px 6px;
+  font-size: 9px;
+  background: color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+  color: var(--text-muted);
+}
+.places-preview .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.places-preview .maplibregl-ctrl-attrib-inner {
+  display: block !important;
+}
+.places-preview-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-size: 0.85rem;
+  color: #1f2937;
+}
+
+/* Round photo pin with white border, shadow and pointer. */
+.places-preview-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
+  pointer-events: none;
+}
+.places-preview-pin-photo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 3px solid #fff;
+  overflow: hidden;
+  background: #cfd8dc;
+}
+.places-preview-pin-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.places-preview-pin::after {
+  content: "";
+  width: 0;
+  height: 0;
+  margin-top: -1px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 9px solid #fff;
+}
+
+/* Rows: rounded square thumbnail, name, item count. */
+.places-view-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.places-view-item {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.places-view-item:hover,
+.places-view-item.is-highlighted:focus-visible {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.places-view-item:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.places-view-item img {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.places-view-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.places-view-item-name {
+  font-size: 1.05rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.places-view-item-count {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.places-view-empty {
+  margin: 2rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+}

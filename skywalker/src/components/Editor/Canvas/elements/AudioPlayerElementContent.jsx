@@ -3,6 +3,7 @@ import { Play, Pause, Volume2, VolumeX, Music2, Disc3, Radio } from "lucide-reac
 import { audioEmbedSrc, trimmedAudioEmbed } from "../../../../lib/media";
 import { attachTrim, readTrim } from "../../../../lib/mediaTrim";
 import TrimmedEmbed from "../../TrimmedEmbed";
+import { useTap } from "./useTap";
 
 const SKIN_ICON = { cassette: Disc3, vinyl: Disc3, pill: Radio };
 
@@ -17,11 +18,15 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [localVolume, setLocalVolume] = useState(element.volume);
+  const requestSource = useTap(() => onRequestSource?.(element.id));
+  // Only the controls keep the press; the rest of the player selects and drags the element.
+  const keepPointer = editable ? (e) => e.stopPropagation() : undefined;
 
+  // Re-run when the source changes too: the <audio> only mounts once there is one.
   useEffect(() => {
     setLocalVolume(element.volume);
     if (audioRef.current) audioRef.current.volume = element.volume;
-  }, [element.volume]);
+  }, [element.volume, element.sourceType, element.src]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -67,8 +72,7 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
       <button
         type="button"
         className="w-full h-full flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-500 bg-slate-900/60 text-slate-300 text-xs"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => onRequestSource?.(element.id)}
+        {...requestSource}
       >
         <Music2 size={18} />
         {editable ? "Add music / audio" : "No audio source"}
@@ -124,7 +128,6 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
     <div
       ref={containerRef}
       className={`w-full h-full rounded-2xl border shadow-lg px-3 py-2 flex items-center gap-2 ${skinClass} ${textClass}`}
-      onPointerDown={(e) => editable && e.stopPropagation()}
     >
       {/* Looping is set by attachTrim, which also keeps playback inside the trim. */}
       <audio ref={audioRef} src={element.src} muted={element.muted} />
@@ -132,6 +135,7 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
         type="button"
         className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center"
         style={{ background: element.accentColor, color: "#0f172a" }}
+        onPointerDown={keepPointer}
         onClick={togglePlay}
         title={playing ? "Pause" : "Play"}
       >
@@ -148,6 +152,7 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
           min={trim.start}
           max={segmentEnd || 0}
           value={progress}
+          onPointerDown={keepPointer}
           onChange={(e) => {
             const t = Number(e.target.value);
             if (audioRef.current) audioRef.current.currentTime = t;
@@ -161,6 +166,7 @@ export default function AudioPlayerElementContent({ element, editable, actions, 
       <button
         type="button"
         className="shrink-0 p-1 opacity-80 hover:opacity-100"
+        onPointerDown={keepPointer}
         onClick={() => actions?.updateElement(element.id, { muted: !element.muted })}
         title={element.muted ? "Unmute" : "Mute"}
       >

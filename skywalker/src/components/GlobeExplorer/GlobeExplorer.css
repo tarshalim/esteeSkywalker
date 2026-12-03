@@ -12,14 +12,31 @@
   background: var(--bg);
 }
 
+/* The globe fills the explorer. On /globe, phones and tablets get the photo
+   sheet over it (PhotoPanel); desktop puts the photo panel beside it. */
 .globe-explorer-stage {
-  flex: 0 0 60%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   position: relative;
-  /* Bottom inset for things pinned to the stage's bottom edge (dock, phone
-     sheet). Only the home indicator's height when the stage actually reaches
-     the bottom of the screen, i.e. without the gallery below it. */
-  --stage-safe-bottom: 0px;
+  /* Bottom inset for things pinned to the stage's bottom edge (dock,
+     recenter, map credits): the home indicator, or the photo sheet's visible
+     height (--sheet-visible, set by PhotoPanel) when it's up. */
+  --stage-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sheet-visible, 0px));
+}
+
+/* Map credits ride above the sheet too. */
+.globe-explorer-stage .maplibregl-ctrl-bottom-right {
+  bottom: var(--sheet-visible, 0px);
+}
+
+@media (min-width: 1024px) {
+  .globe-explorer:not(.globe-explorer--no-gallery) {
+    flex-direction: row;
+  }
+  .globe-explorer:not(.globe-explorer--no-gallery) .globe-explorer-stage {
+    --stage-safe-bottom: 0px;
+  }
 }
 
 /* Red pin + click-mode / my-location controls: one compact icon pill in the
@@ -51,26 +68,9 @@
   }
 }
 
-.globe-explorer-gallery {
-  flex: 0 0 40%;
-  min-height: 0;
-  border-top: 2px solid var(--border);
-  background: var(--bg);
-}
-
 /* Homepage: globe only, as the full-height section beneath the blog feed. */
 .globe-explorer--no-gallery .globe-explorer-stage {
-  flex: 1 1 auto;
   --stage-safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-@media (max-width: 640px) {
-  .globe-explorer-stage {
-    flex-basis: 50%;
-  }
-  .globe-explorer-gallery {
-    flex-basis: 50%;
-  }
 }
 
 /* Phones: the location card is a full-width bottom sheet, and the dock sat on

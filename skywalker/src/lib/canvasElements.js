@@ -57,6 +57,13 @@ export const DEFAULT_THEME = {
   palette: ["#3b82f6", "#facc15", "#3ddc97", "#f472b6", "#1e40af", "#fdfdfd"],
 };
 
+/** `doc` with `patch` merged into its paper; the same doc when nothing changes (no empty undo step). */
+export function withPaper(doc, patch) {
+  const paper = doc.theme?.paper ?? DEFAULT_THEME.paper;
+  if (Object.keys(patch).every((key) => paper[key] === patch[key])) return doc;
+  return { ...doc, theme: { ...doc.theme, paper: { ...paper, ...patch } } };
+}
+
 /** Shared typography fields for every element that carries editable text. */
 const DEFAULT_TEXT_STYLE = {
   fontFamily: "sans",

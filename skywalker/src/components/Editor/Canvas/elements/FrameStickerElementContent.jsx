@@ -2,10 +2,12 @@ import { useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { findFrame } from "../../../../data/stickers";
 import { fileToUrl } from "../../../../lib/files";
+import { useTap } from "./useTap";
 
 export default function FrameStickerElementContent({ element, editable, actions, zoom }) {
   const frame = findFrame(element.frameId);
   const inputRef = useRef(null);
+  const pickPhoto = useTap(() => editable && inputRef.current?.click());
   const [live, setLive] = useState(null); // transient {offsetX, offsetY} while dragging the photo inside the mask
   const clipId = `frame-clip-${element.id}`;
 
@@ -78,8 +80,7 @@ export default function FrameStickerElementContent({ element, editable, actions,
         <button
           type="button"
           className="absolute inset-6 flex flex-col items-center justify-center gap-1 text-slate-500 text-xs"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => editable && inputRef.current?.click()}
+          {...pickPhoto}
         >
           <ImagePlus size={20} />
           {editable ? "Click to add a photo" : ""}

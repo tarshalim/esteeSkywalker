@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter as Router, matchPath, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { createBrowserRouter, matchPath, Navigate, Route, RouterProvider, Routes, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ThemeProvider } from "./lib/theme";
 import TopNav from "./components/TopNav/TopNav";
@@ -21,8 +21,8 @@ import { GLOBE_PATH } from "./lib/routes";
 const EDITOR_ROUTES = ["/blogs/new", "/blogs/edit/:id"];
 
 // Each page is its own chunk, so a route only downloads what it renders. The
-// globe stack (three, react-globe.gl, three-globe, h3-js) is only pulled in by
-// Landing, MapTab, Account and the editor; lottie only by the trail pages.
+// globe (MapLibre, its own chunk) is loaded on demand by GlobeView on the
+// globe pages, the editor's picker and Account; lottie only by the trail pages.
 const Landing = lazy(() => import("./pages/Landing/Landing"));
 const Gallery = lazy(() => import("./pages/Gallery/Gallery"));
 const MyBlog = lazy(() => import("./pages/MyBlog/MyBlog"));
@@ -55,8 +55,8 @@ function PageTransition({ children }) {
     >
       {/* Without this, a render crash or a failed chunk load on any page
           unmounted the whole app to a blank screen, navbar included.
-          resetKey: the editor keeps one instance across /blogs/new →
-          /blogs/edit/:id, so a path change has to clear the error. */}
+          resetKey: pages are keyed by path, so this only matters for a
+          query or hash change on the same page. */}
       <ErrorBoundary resetKey={pathname} fallback={<RouteError />}>
         <Suspense fallback={<RouteFallback />}>{children}</Suspense>
       </ErrorBoundary>
@@ -68,9 +68,12 @@ function AppShell() {
   const location = useLocation();
   const isEditorRoute = EDITOR_ROUTES.some((path) => matchPath(path, location.pathname));
   const showGlobalNav = !isEditorRoute;
-  // Keying by pathname alone remounted the editor (fade out/in, refetch, lost
-  // keystrokes) when "Save as Draft" swapped /blogs/new for /blogs/edit/:id.
-  const transitionKey = isEditorRoute ? "editor" : location.pathname;
+  // One page instance per path. Every editor save now leaves the editor, so
+  // nothing swaps /blogs/new for /blogs/edit/:id in place any more; sharing one
+  // editor instance across those routes only meant that moving from one post
+  // to another (or to /blogs/new) kept the previous post loaded. A query or
+  // hash change on the same path still keeps the page mounted.
+  const transitionKey = location.pathname;
 
   return (
     <>
@@ -105,19 +108,32 @@ function AppShell() {
   );
 }
 
+// A data router, so the editor can hold any navigation (browser Back, the
+// tour, a <Link>) for its unsaved-changes dialog with useBlocker, which a
+// plain <BrowserRouter> doesn't support. One catch-all route renders the
+// app's own <Routes>, so the route table above stays as it is.
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
+      <TourProvider>
+        <SearchProvider>
+          <AppShell />
+        </SearchProvider>
+      </TourProvider>
+    ),
+    // Pages have their own boundary in PageTransition; this catches the shell.
+    errorElement: <RouteError />,
+  },
+]);
+
 const App = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
         <GlobePrefsProvider>
           <GlobeSessionProvider>
-            <Router>
-              <TourProvider>
-                <SearchProvider>
-                  <AppShell />
-                </SearchProvider>
-              </TourProvider>
-            </Router>
+            <RouterProvider router={router} />
           </GlobeSessionProvider>
         </GlobePrefsProvider>
       </AuthProvider>

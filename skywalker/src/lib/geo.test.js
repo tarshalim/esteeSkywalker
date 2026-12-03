@@ -14,10 +14,73 @@ import {
   formatCoords,
   hasCoords,
   isPointInFeature,
+  isPointInView,
   isWaterName,
   oceanForPoint,
+  roundPublicCoord,
+  roundPublicPoint,
   slerpLatLng,
 } from "./geo";
+
+describe("roundPublicCoord / roundPublicPoint", () => {
+  it("rounds to 2 decimals, half away from zero, never -0", () => {
+    expect(roundPublicCoord(1.352083)).toBe(1.35);
+    expect(roundPublicCoord(103.8198)).toBe(103.82);
+    expect(roundPublicCoord(-33.865)).toBe(-33.87);
+    expect(roundPublicCoord(-0.001)).toBe(0);
+    expect(Object.is(roundPublicCoord(-0.001), -0)).toBe(false);
+  });
+
+  it("leaves missing values alone", () => {
+    expect(roundPublicCoord(null)).toBeNull();
+    expect(roundPublicCoord(undefined)).toBeNull();
+    expect(roundPublicCoord("")).toBe("");
+  });
+
+  it("rounds a point and keeps its other fields", () => {
+    expect(roundPublicPoint({ name: "Café", lat: 1.29027, lng: 103.851959, approx: false })).toEqual({
+      name: "Café",
+      lat: 1.29,
+      lng: 103.85,
+      approx: false,
+    });
+    expect(roundPublicPoint(null)).toBeNull();
+    expect(roundPublicPoint({ name: "x", lat: null, lng: null })).toEqual({ name: "x", lat: null, lng: null });
+  });
+});
+
+describe("isPointInView", () => {
+  it("shows everything with no viewport yet", () => {
+    expect(isPointInView(null, 10, 10)).toBe(true);
+  });
+
+  it("uses the altitude heuristic for the legacy globe", () => {
+    const pov = { lat: 0, lng: 0, altitude: 0.2 };
+    expect(isPointInView(pov, 5, 5)).toBe(true);
+    expect(isPointInView(pov, 40, 40)).toBe(false);
+  });
+
+  it("uses real bounds when the map reports them", () => {
+    const pov = { lat: 1.35, lng: 103.8, altitude: 0.01, bounds: { west: 103.5, south: 1.1, east: 104.1, north: 1.5 } };
+    expect(isPointInView(pov, 1.3, 103.85)).toBe(true);
+    expect(isPointInView(pov, 1.46, 103.76)).toBe(true);
+    expect(isPointInView(pov, 1.6, 103.8)).toBe(false); // north of the view
+    expect(isPointInView(pov, 1.3, 104.3)).toBe(false); // east of the view
+  });
+
+  it("handles bounds that cross the antimeridian", () => {
+    const pov = { lat: 0, lng: 180, altitude: 0.3, bounds: { west: 170, south: -10, east: -170, north: 10 } };
+    expect(isPointInView(pov, 0, 175)).toBe(true);
+    expect(isPointInView(pov, 0, -175)).toBe(true);
+    expect(isPointInView(pov, 0, 0)).toBe(false);
+  });
+
+  it("never counts the far side of the globe, even inside world-wide bounds", () => {
+    const pov = { lat: 0, lng: 0, altitude: 2, bounds: { west: -180, south: -90, east: 180, north: 90 } };
+    expect(isPointInView(pov, 0, 30)).toBe(true);
+    expect(isPointInView(pov, 0, 150)).toBe(false);
+  });
+});
 
 const LONDON = { lat: 51.5074, lng: -0.1278 };
 const PARIS = { lat: 48.8566, lng: 2.3522 };

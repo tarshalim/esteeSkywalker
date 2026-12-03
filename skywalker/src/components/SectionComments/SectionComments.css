@@ -13,11 +13,20 @@
 }
 
 /* Canvas posts: anchors are laid over the scaled page by CanvasReadOnlyView,
-   at each element's top-right corner. Offset with margins, not a transform:
-   a transform would trap the phone bottom sheet's position: fixed. */
+   right-aligned on each element's top-right corner, so the bar grows leftward
+   over the page and never past its right edge (which made phones scroll
+   sideways). Offset with margins, not a transform: a transform would trap
+   the phone bottom sheet's position: fixed. */
 .canvas-anchor {
   position: absolute;
-  margin: -10px 0 0 -24px;
+  margin: -10px 0 0 0;
+}
+.canvas-anchor .sc-bar {
+  align-items: flex-end;
+}
+.canvas-anchor .sc-wrap:not(.is-revealed) .sc-actions:not(:focus-within) {
+  left: auto;
+  right: 0;
 }
 
 .sc-wrap {
@@ -360,7 +369,8 @@
     top: -0.4rem;
   }
   .sc-bar,
-  .sc-actions {
+  .sc-actions,
+  .canvas-anchor .sc-bar {
     flex-direction: row;
     align-items: center;
   }

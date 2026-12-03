@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
-import { AVATARS, avatarFor } from "../../lib/avatars";
+import { avatarFor, commentAvatarFor } from "../../lib/avatars";
 import { errorMessage } from "../../lib/errors";
 import {
   COMMENT_MAX,
@@ -32,7 +32,7 @@ function timeAgo(iso) {
   return "just now";
 }
 
-function CommentAvatar({ comment }) {
+function CommentAvatar({ comment, viewer }) {
   if (comment.isGuest) {
     return (
       <span className="sc-avatar sc-avatar--guest" aria-hidden="true">
@@ -40,8 +40,7 @@ function CommentAvatar({ comment }) {
       </span>
     );
   }
-  const avatar = AVATARS.find((a) => a.id === comment.authorAvatar) ?? avatarFor({ id: comment.userId });
-  return <img className="sc-avatar" src={avatar.src} alt="" />;
+  return <img className="sc-avatar" src={commentAvatarFor(comment, viewer).src} alt="" />;
 }
 
 // The reaction summary shows at most this many emojis, most used first.
@@ -218,7 +217,7 @@ function CommentList({ comments, threads }) {
     <ul className="sc-list">
       {comments.map((c) => (
         <li key={c.id} className="sc-comment">
-          <CommentAvatar comment={c} />
+          <CommentAvatar comment={c} viewer={user} />
           <div className="sc-comment-main">
             <div className="sc-comment-meta">
               <span className="sc-name">{c.authorName}</span>

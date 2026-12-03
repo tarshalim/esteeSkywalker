@@ -26,3 +26,15 @@ export function avatarFor(user) {
   for (const ch of user.id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
   return AVATARS[Math.abs(hash) % AVATARS.length];
 }
+
+/**
+ * The avatar for a member's comment. `author_avatar` is stamped when the
+ * comment is posted and never updated, so the viewer's own comments use their
+ * current pick instead (otherwise a new avatar only shows on new comments).
+ * Other members' comments use the stamp, else the same id-seeded fallback
+ * `avatarFor` gives that member everywhere else.
+ */
+export function commentAvatarFor(comment, viewer) {
+  if (viewer?.id && comment?.userId === viewer.id) return avatarFor(viewer);
+  return AVATARS.find((a) => a.id === comment?.authorAvatar) ?? avatarFor({ id: comment?.userId });
+}

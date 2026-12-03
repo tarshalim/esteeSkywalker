@@ -6,6 +6,7 @@ import { deleteOrphanedMedia } from "./files";
 import { dateYear } from "./dateFilters";
 import { notifyDataChanged } from "./liveSync";
 import { hasExactCoords, postLocationFields } from "./postLocation";
+import { roundPublicPoint } from "./geo";
 import { findBuiltInTemplate, normalizeTemplate } from "./templates";
 import { MOCK_KEYS, cascadeBlogDelete, cascadeBlogTrip } from "./mockCascades";
 
@@ -98,7 +99,8 @@ export async function upsertBlog(blog) {
       ...blog,
       // Shallow-merging would replace `location` wholesale and drop the
       // lat/lng the globe needs whenever the payload only carries a name.
-      location: { ...prev.location, ...blog.location },
+      // Stored (and public) to ~1 km (geo.roundPublicCoord).
+      location: roundPublicPoint({ ...prev.location, ...blog.location }),
       ...resolveDates(blog, prev),
       updatedAt: now,
     });
@@ -121,6 +123,7 @@ export async function upsertBlog(blog) {
     countryCode: "",
     countryName: "",
     ...blog,
+    ...(blog.location && { location: roundPublicPoint(blog.location) }),
     id,
     trackX,
     ...resolveDates(blog),
@@ -145,6 +148,13 @@ export async function deleteBlog(id) {
   }
   return true;
 }
+
+/**
+ * Whether a post is public. The same test as the `public read blogs` policy
+ * (`status = 'published'`), so a post with no status, or any other value,
+ * is a draft everywhere: off the trail and on the Drafts page.
+ */
+export const isPublished = (blog) => blog?.status === "published";
 
 /**
  * Shows or hides a post without touching its content. A hidden post goes back

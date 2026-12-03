@@ -1,0 +1,325 @@
+/* ---- Phone / tablet: bottom sheet over the globe ------------------------ */
+
+/* Covers the explorer below TopNav; only the sheet itself takes pointers. */
+.photo-sheet-anchor {
+  position: absolute;
+  inset: var(--nav-bottom) 0 0 0;
+  z-index: calc(var(--z-hud) + 2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.photo-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.14);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.photo-sheet-header {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  touch-action: none;
+  cursor: grab;
+}
+.photo-sheet-header:active {
+  cursor: grabbing;
+}
+
+.photo-sheet-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: inherit;
+}
+.photo-sheet-handle span {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 28%, transparent);
+}
+.photo-sheet-handle:focus-visible {
+  outline: none;
+}
+.photo-sheet-handle:focus-visible span {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.photo-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Desktop: side panel beside the globe ------------------------------- */
+
+.photo-panel {
+  flex: 0 0 var(--photo-panel-width, 400px);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+.photo-panel-header {
+  flex: 0 0 auto;
+  padding: 12px 12px 0;
+}
+.photo-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Shared: tabs, title, grid ------------------------------------------ */
+
+.photo-panel-tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: 2px auto 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.photo-panel-tab {
+  min-height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-panel-tab.is-active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+.photo-panel-tab:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* Centred date title with the map button at the right, like a photo map. */
+.photo-panel-title-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+}
+.photo-panel-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.photo-panel-sample {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.photo-panel-map-button {
+  position: absolute;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.photo-panel-map-button:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.photo-panel-map-button:focus-visible {
+  outline: 2px solid var(--blue);
+}
+
+/* "📍 Singapore ✕": the sheet is showing one place (from Places). */
+.photo-panel-place {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+.photo-panel-place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  color: var(--text);
+}
+.photo-panel-place-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.photo-panel-place-chip button:hover {
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+}
+.photo-panel-place-chip button:focus-visible {
+  outline: 2px solid var(--blue);
+}
+
+.photo-panel-tabpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.photo-panel-tabpanel[hidden] {
+  display: none;
+}
+.photo-panel-tabpanel > .photo-gallery {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Edge to edge, thin gaps, square tiles. */
+.photo-map-grid {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.photo-map-grid:focus {
+  outline: none;
+}
+.photo-map-grid-inner {
+  position: relative;
+}
+.photo-map-day {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.photo-map-day-count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.photo-map-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+}
+.photo-map-tile {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  cursor: pointer;
+  overflow: hidden;
+}
+.photo-map-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.photo-map-tile.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+.photo-map-tile:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+
+.photo-map-grid.is-placeholder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  align-content: start;
+  overflow: hidden;
+}
+.photo-map-skeleton {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  animation: photo-map-pulse 1.4s ease-in-out infinite;
+}
+@keyframes photo-map-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-map-skeleton {
+    animation: none;
+  }
+}
+
+.photo-map-state {
+  padding: 2rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.photo-map-state p {
+  margin: 0 0 0.5rem;
+}
+.photo-map-state-hint {
+  font-size: 0.8rem;
+}
+.photo-map-retry {
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}

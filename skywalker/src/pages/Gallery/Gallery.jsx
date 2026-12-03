@@ -334,7 +334,11 @@ export default function Gallery() {
         ))}
       </div>
 
-      <AnimatePresence>{active && <PhotoLightbox photo={active} onClose={() => setActive(null)} />}</AnimatePresence>
+      <AnimatePresence>
+        {active && (
+          <PhotoLightbox photo={active} onClose={() => setActive(null)} photos={filteredByQuery} onNavigate={setActive} />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showUpload && !loading && (

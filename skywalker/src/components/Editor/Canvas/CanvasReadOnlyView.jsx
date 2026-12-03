@@ -12,7 +12,8 @@ const PASSTHROUGH_KINDS = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STIC
 /**
  * Published rendering of a canvas doc: same renderers as the editor, no chrome, scaled to fit.
  * `renderAnchor(element)` may return a widget pinned to that element's top-right
- * corner, laid over the page unscaled (and outside its clipping).
+ * corner (its right edge on the corner, never past the page's right edge),
+ * laid over the page unscaled (and outside its clipping).
  */
 export default function CanvasReadOnlyView({ doc, renderAnchor = null }) {
   const frameRef = useRef(null);
@@ -47,8 +48,11 @@ export default function CanvasReadOnlyView({ doc, renderAnchor = null }) {
           doc.elements.map((el) => {
             const anchor = renderAnchor(el);
             if (!anchor) return null;
+            // Right-aligned at the corner and kept on the page, so a piece reaching the page's
+            // right edge doesn't push its widget off screen (the reader then scrolled sideways).
+            const right = Math.max(0, doc.size.width - el.x - el.width) * zoom;
             return (
-              <div key={el.id} className="canvas-anchor" style={{ left: (el.x + el.width) * zoom, top: el.y * zoom }}>
+              <div key={el.id} className="canvas-anchor" style={{ right, top: Math.max(0, el.y) * zoom }}>
                 {anchor}
               </div>
             );
