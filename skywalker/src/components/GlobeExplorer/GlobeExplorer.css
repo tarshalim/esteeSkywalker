@@ -12,14 +12,31 @@
   background: var(--bg);
 }
 
+/* The globe fills the explorer. On /globe, phones and tablets get the photo
+   sheet over it (PhotoPanel); desktop puts the photo panel beside it. */
 .globe-explorer-stage {
-  flex: 0 0 60%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   position: relative;
-  /* Bottom inset for things pinned to the stage's bottom edge (dock, phone
-     sheet). Only the home indicator's height when the stage actually reaches
-     the bottom of the screen, i.e. without the gallery below it. */
-  --stage-safe-bottom: 0px;
+  /* Bottom inset for things pinned to the stage's bottom edge (dock,
+     recenter, map credits): the home indicator, or the photo sheet's visible
+     height (--sheet-visible, set by PhotoPanel) when it's up. */
+  --stage-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sheet-visible, 0px));
+}
+
+/* Map credits ride above the sheet too. */
+.globe-explorer-stage .maplibregl-ctrl-bottom-right {
+  bottom: var(--sheet-visible, 0px);
+}
+
+@media (min-width: 1024px) {
+  .globe-explorer:not(.globe-explorer--no-gallery) {
+    flex-direction: row;
+  }
+  .globe-explorer:not(.globe-explorer--no-gallery) .globe-explorer-stage {
+    --stage-safe-bottom: 0px;
+  }
 }
 
 /* Red pin + click-mode / my-location controls: one compact icon pill in the
@@ -29,7 +46,8 @@
 .globe-pin-dock {
   position: absolute;
   left: 12px;
-  bottom: calc(12px + var(--stage-safe-bottom));
+  /* Clear of the map credits line along the bottom edge. */
+  bottom: calc(24px + var(--stage-safe-bottom));
   z-index: calc(var(--z-hud) + 1);
   display: flex;
   align-items: center;
@@ -51,26 +69,9 @@
   }
 }
 
-.globe-explorer-gallery {
-  flex: 0 0 40%;
-  min-height: 0;
-  border-top: 2px solid var(--border);
-  background: var(--bg);
-}
-
 /* Homepage: globe only, as the full-height section beneath the blog feed. */
 .globe-explorer--no-gallery .globe-explorer-stage {
-  flex: 1 1 auto;
   --stage-safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-@media (max-width: 640px) {
-  .globe-explorer-stage {
-    flex-basis: 50%;
-  }
-  .globe-explorer-gallery {
-    flex-basis: 50%;
-  }
 }
 
 /* Phones: the location card is a full-width bottom sheet, and the dock sat on
@@ -79,6 +80,60 @@
    card's own `sm:` breakpoint, where it becomes a side card again. */
 @media (max-width: 639.98px) {
   .globe-explorer--card-open .globe-pin-dock {
+    visibility: hidden;
+  }
+}
+
+/* The shared place filter (PlaceFilterBar), floating top-centre between the
+   back / zoom-out column (top-left) and the "…" menu (top-right). The row
+   scrolls sideways when it's wider than that gap; the active-filters row and
+   city panel drop below it. Only the bar itself takes pointer events, so the
+   globe stays draggable around it. */
+.place-filter.globe-place-filter {
+  position: absolute;
+  top: 12px;
+  left: 72px;
+  right: 72px;
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.globe-place-filter > * {
+  max-width: 100%;
+  pointer-events: auto;
+}
+.globe-place-filter .place-filter-active {
+  justify-content: center;
+}
+.globe-place-filter .place-filter-result-count {
+  margin-left: 0;
+}
+
+/* The photo map's status toast also lives top-centre: drop it under the bar. */
+.globe-explorer--has-place-filter .photo-map-status {
+  top: 64px;
+}
+
+/* Phones: the corner buttons are the same 48px, but every pixel of row
+   counts, so the bar runs a little closer to them. */
+@media (max-width: 639.98px) {
+  .place-filter.globe-place-filter {
+    left: 66px;
+    right: 66px;
+  }
+}
+
+/* Tablets/desktop: the location card is a 24rem side card in the top-right.
+   Keep the bar clear of it, and step aside where that leaves too little room. */
+@media (min-width: 640px) {
+  .globe-explorer--card-open .place-filter.globe-place-filter {
+    right: calc(24rem + 2rem);
+  }
+}
+@media (min-width: 640px) and (max-width: 899.98px) {
+  .globe-explorer--card-open .place-filter.globe-place-filter {
     visibility: hidden;
   }
 }

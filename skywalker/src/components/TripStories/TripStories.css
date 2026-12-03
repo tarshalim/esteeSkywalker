@@ -19,54 +19,27 @@
   color: var(--text-muted);
 }
 
-/* ---- Continent -> country browser ------------------------------------- */
+/* ---- Shared place filter (PlaceFilterBar) ----------------------------- */
 
-.trip-regions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.trip-stories-filters {
   margin-bottom: 1.25rem;
 }
-.trip-regions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.trip-regions-row--countries {
-  padding-left: 0.75rem;
-  border-left: 2px solid var(--border);
-}
 
-.trip-region-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 2rem;
-  padding: 0 0.75rem;
-  border: 2px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
-}
-.trip-region-chip:hover {
-  border-color: var(--blue);
-}
-.trip-region-chip.is-active {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: #fff;
-}
-.trip-region-chip-count {
-  min-width: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: 0.7rem;
+.trip-stories-empty {
   text-align: center;
+  padding: 2rem 0;
+  color: var(--text-muted);
+}
+.trip-stories-empty-reset {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .trip-stories-grid {

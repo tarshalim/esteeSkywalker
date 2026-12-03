@@ -1,4 +1,4 @@
-import PhotoGlobe from "../PhotoGlobe/PhotoGlobe";
+import GlobeView from "../GlobeView/GlobeView";
 import ErrorBoundary from "../ErrorBoundary/ErrorBoundary";
 import { useGlobePrefs } from "../../lib/globePrefs";
 import "./GlobePreview.css";
@@ -16,7 +16,7 @@ const PREVIEW_VIEW = { lat: 10, lng: 115, altitude: 1.8 };
 const noop = () => {};
 
 /**
- * Miniature of the real PhotoGlobe for the Account page's display settings.
+ * Miniature of the real globe for the Account page's display settings.
  * It reads the same GlobePrefs/Theme context, so every toggle shows here the
  * moment it's flipped — and it can't drift from what the full globe renders.
  */
@@ -27,7 +27,7 @@ export default function GlobePreview() {
     <figure className="globe-preview">
       <div className="globe-preview-stage">
         <ErrorBoundary fallback={<div className="globe-preview-fallback">Preview unavailable on this device.</div>}>
-          <PhotoGlobe
+          <GlobeView
             photos={NO_ITEMS}
             customPins={SAMPLE_PINS}
             selectedCountryCode={null}
@@ -41,6 +41,10 @@ export default function GlobePreview() {
             markerScale={6}
             initialView={PREVIEW_VIEW}
             isPlacingPin={false}
+            // Embedded in a scrolling page, like the homepage globe: the wheel
+            // and one-finger swipes scroll the page instead of zooming/spinning
+            // the preview (ctrl/⌘ + scroll, two fingers still work).
+            cooperativeGestures
             onViewportChange={noop}
             onCountryClick={noop}
             onCountryHover={noop}

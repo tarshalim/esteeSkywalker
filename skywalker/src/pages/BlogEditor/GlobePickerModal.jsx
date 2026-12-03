@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { LoaderCircle, LocateFixed, MapPin, X } from "lucide-react";
-import PhotoGlobe from "../../components/PhotoGlobe/PhotoGlobe";
+import GlobeView from "../../components/GlobeView/GlobeView";
 import ErrorBoundary from "../../components/ErrorBoundary/ErrorBoundary";
 import { usePlaceName } from "../../hooks/usePlaceName";
 import { useGlobePrefs } from "../../lib/globePrefs";
@@ -136,7 +136,7 @@ export default function GlobePickerModal({ initial, pins, onConfirm, onCancel })
 
         <div className="relative min-h-0 flex-1">
           <ErrorBoundary fallback={<p className="p-6 text-sm">The 3D globe couldn&rsquo;t load on this device.</p>}>
-            <PhotoGlobe
+            <GlobeView
               photos={NO_PHOTOS}
               customPins={pins}
               selectedCountryCode={countryCode}

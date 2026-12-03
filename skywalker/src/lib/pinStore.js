@@ -1,7 +1,7 @@
 import { makeId } from "./storage";
 import { createCollection } from "./collection";
 import { notifyDataChanged } from "./liveSync";
-import { distanceKm, hasCoords } from "./geo";
+import { distanceKm, hasCoords, roundPublicCoord } from "./geo";
 import { supabase } from "./supabase";
 import { MOCK_KEYS, cascadePinDelete } from "./mockCascades";
 
@@ -54,8 +54,9 @@ export async function deletePin(id) {
 export async function createPin({ lat, lng, title, note = "", placeName = null, countryCode = "", countryName = "", city = "" }) {
   const pin = await pins.insert({
     id: makeId("pin"),
-    lat,
-    lng,
+    // Stored (and public) to ~1 km, never the exact spot (geo.roundPublicCoord).
+    lat: roundPublicCoord(lat),
+    lng: roundPublicCoord(lng),
     title,
     note,
     placeName,

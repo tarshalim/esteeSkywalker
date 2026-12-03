@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link, useNavigate } from "react-router-dom";
 import { FileClock } from "lucide-react";
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useTransform } from "framer-motion";
-import { getBlogs, upsertBlog } from "../../lib/blogStore";
+import { getBlogs, isPublished, upsertBlog } from "../../lib/blogStore";
 import { getTrips } from "../../lib/tripStore";
 import { companionOptions, companionsForPost, tripsReferencedBy } from "../../lib/hierarchy";
 import { useAuth } from "../../lib/auth";
@@ -20,6 +20,9 @@ import TrailControls from "../../components/BlogTrail/TrailControls";
 import ExpeditionTransition from "../../components/BlogTrail/ExpeditionTransition";
 import { CREATE_SLOT_SPAN, createPostPercent, riderProgressAt, signpostPercent, worldWidthFor } from "../../components/BlogTrail/trailLayout";
 import BlogFilterBar from "../../components/BlogFilterBar/BlogFilterBar";
+import { ContinentTabs } from "../../components/PlaceFilterBar/PlaceFilterBar";
+import { useBlogPlaces } from "../../hooks/useBlogPlaces";
+import { inContinent, placeFilterOptions } from "../../lib/blogPlaces";
 import {
   EMPTY_FILTERS,
   cityOf,
@@ -95,23 +98,47 @@ export default function MyBlog() {
 
   // Drafts live on their own page; the trail is published stories only. Filter
   // options still come from both, so a place you're drafting is already listed.
-  const { countries, cities } = useMemo(() => locationOptions(allBlogs), [allBlogs]);
-  const published = useMemo(() => allBlogs.filter((b) => b.status !== "draft"), [allBlogs]);
+  const locations = useMemo(() => locationOptions(allBlogs), [allBlogs]);
+  const published = useMemo(() => allBlogs.filter(isPublished), [allBlogs]);
   const draftCount = allBlogs.length - published.length;
+
+  // Continent tier, shared with the homepage feeds: a post sits in every
+  // continent one of its places (own city, trip stops, photo GPS) is in.
+  const { placesById } = useBlogPlaces(published, tripList);
+  const placeOptions = useMemo(
+    () => placeFilterOptions(published.map((b) => ({ places: placesById.get(b.id) ?? [] }))),
+    [published, placesById]
+  );
+  // A continent that's no longer on offer (its posts deleted) falls away.
+  const continent = placeOptions.continents.some((c) => c.name === filters.continent) ? filters.continent : "";
+  const inChosenContinent = useMemo(
+    () => published.filter((b) => inContinent(placesById.get(b.id) ?? [], continent)),
+    [published, placesById, continent]
+  );
+  // Country tier narrowed to the chosen continent (cities follow the country).
+  const { countries, cities } = useMemo(() => {
+    if (!continent) return locations;
+    const codes = new Set(placeOptions.countries.filter((c) => c.continent === continent).map((c) => c.code));
+    return { countries: locations.countries.filter((c) => codes.has(c.code)), cities: locations.cities };
+  }, [locations, placeOptions, continent]);
+
   // Trip tier: trips with a published post in the chosen place/dates. People:
   // everyone on the chosen trip, else on any of those trips.
   const tripOptions = useMemo(() => {
     const placeOnly = { ...filters, trip: "", companion: "", favoritesOnly: false };
-    return tripsReferencedBy(tripList, published.filter((b) => matchesFilters(b, placeOnly)));
-  }, [tripList, published, filters]);
+    return tripsReferencedBy(tripList, inChosenContinent.filter((b) => matchesFilters(b, placeOnly)));
+  }, [tripList, inChosenContinent, filters]);
   const companionChoices = useMemo(() => {
     const chosen = tripsById.get(filters.trip);
     return companionOptions(chosen ? [chosen] : tripOptions);
   }, [tripsById, filters.trip, tripOptions]);
-  const blogs = useMemo(() => published.filter((b) => matchesFilters(b, filters, tripsById)), [published, filters, tripsById]);
-  const hasFilters = hasActiveFilters(filters);
+  const blogs = useMemo(
+    () => inChosenContinent.filter((b) => matchesFilters(b, filters, tripsById)),
+    [inChosenContinent, filters, tripsById]
+  );
+  const hasFilters = hasActiveFilters({ ...filters, continent });
   const heading = filterHeading(
-    filters,
+    { ...filters, continent },
     countries.find((c) => c.code === filters.country)?.name ?? "",
     tripsById.get(filters.trip)?.title ?? ""
   );
@@ -165,6 +192,11 @@ export default function MyBlog() {
       seek(0, false);
     },
     [seek]
+  );
+  // Picking a continent starts the place tiers below it over (as on the homepage).
+  const selectContinent = useCallback(
+    (name) => changeFilters({ ...filters, continent: name, country: "", city: "", trip: "", companion: "" }),
+    [changeFilters, filters]
   );
 
   // Optimistic: the heart flips at once and flips back if the save fails.
@@ -303,39 +335,48 @@ export default function MyBlog() {
 
         <header
           data-tour="journey-header"
-          className="absolute top-[calc(var(--nav-bottom)+12px)] right-4 left-4 z-40 flex flex-col gap-3 text-white sm:right-8 sm:left-8 md:flex-row md:items-center md:justify-between md:gap-4"
+          className="absolute top-[calc(var(--nav-bottom)+12px)] right-4 left-4 z-40 flex flex-col gap-2 text-white sm:right-8 sm:left-8"
         >
-          <div className="min-w-0 md:shrink">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1
-                aria-live="polite"
-                className="truncate text-2xl font-black tracking-tight [-webkit-text-stroke:2px_black] [paint-order:stroke_fill] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-3xl"
-              >
-                {heading.title}
-              </h1>
-              {draftsLink && <div className="ml-auto md:hidden">{draftsLink}</div>}
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+            <div className="min-w-0 md:shrink">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1
+                  aria-live="polite"
+                  className="truncate text-2xl font-black tracking-tight [-webkit-text-stroke:2px_black] [paint-order:stroke_fill] drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] sm:text-3xl"
+                >
+                  {heading.title}
+                </h1>
+                {draftsLink && <div className="ml-auto md:hidden">{draftsLink}</div>}
+              </div>
+              <p className="truncate text-base font-bold [-webkit-text-stroke:1.5px_black] [paint-order:stroke_fill] drop-shadow sm:text-lg">
+                {loading
+                  ? "Packing the saddlebags…"
+                  : [heading.subtitle, `${blogs.length} ${blogs.length === 1 ? "stop" : "stops"} on the trail`]
+                      .filter(Boolean)
+                      .join(" · ")}
+              </p>
             </div>
-            <p className="truncate text-base font-bold [-webkit-text-stroke:1.5px_black] [paint-order:stroke_fill] drop-shadow sm:text-lg">
-              {loading
-                ? "Packing the saddlebags…"
-                : [heading.subtitle, `${blogs.length} ${blogs.length === 1 ? "stop" : "stops"} on the trail`]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </p>
+            {!loading && allBlogs.length > 0 ? (
+              <BlogFilterBar
+                filters={filters}
+                onChange={changeFilters}
+                countries={countries}
+                cities={cities}
+                trips={tripOptions}
+                companions={companionChoices}
+              >
+                {draftsLink && <div className="hidden md:block">{draftsLink}</div>}
+              </BlogFilterBar>
+            ) : (
+              draftsLink && <div className="hidden md:block">{draftsLink}</div>
+            )}
           </div>
-          {!loading && allBlogs.length > 0 ? (
-            <BlogFilterBar
-              filters={filters}
-              onChange={changeFilters}
-              countries={countries}
-              cities={cities}
-              trips={tripOptions}
-              companions={companionChoices}
-            >
-              {draftsLink && <div className="hidden md:block">{draftsLink}</div>}
-            </BlogFilterBar>
-          ) : (
-            draftsLink && <div className="hidden md:block">{draftsLink}</div>
+          {!loading && placeOptions.continents.length > 0 && (
+            <div className="place-filter place-filter--overlay max-w-full md:self-end">
+              <div className="place-filter-tabs glass-panel text-[var(--text)]">
+                <ContinentTabs continents={placeOptions.continents} active={continent} onSelect={selectContinent} />
+              </div>
+            </div>
           )}
         </header>
 

@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "pwa-assets": "node scripts/generate-pwa-assets.mjs",
-    "scrapbook-art": "node scripts/extract-scrapbook-art.mjs"
+    "scrapbook-art": "node scripts/extract-scrapbook-art.mjs",
+    "photo-map": "node scripts/photo-map/import.mjs",
+    "photo-privacy:audit": "node scripts/photo-privacy/audit-gps.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -22,11 +24,10 @@
     "framer-motion": "^12.43.0",
     "lottie-react": "^2.4.1",
     "lucide-react": "^1.27.0",
+    "maplibre-gl": "^6.20.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-globe.gl": "^2.38.0",
-    "react-router-dom": "^6.29.0",
-    "three": "^0.185.1"
+    "react-router-dom": "^6.29.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
@@ -39,6 +40,7 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.18",
     "globals": "^15.14.0",
+    "heic-convert": "^2.1.0",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.0.6",
     "vite": "^6.1.0",

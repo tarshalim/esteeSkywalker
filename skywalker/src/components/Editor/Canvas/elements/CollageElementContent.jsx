@@ -19,8 +19,8 @@ import {
   withItems,
 } from "../../../../lib/collage";
 import { findFont } from "../../../../lib/canvasFonts";
-
-const DRAG_THRESHOLD = 4;
+import { DRAG_THRESHOLD } from "../../../../lib/canvasTap";
+import { useTap } from "./useTap";
 
 /**
  * Lays out a collage's tiles as a CSS grid (packed spans) or masonry columns,
@@ -76,6 +76,44 @@ function TileButton({ label, onClick, size, children }) {
       onClick={onClick}
     >
       {children}
+    </button>
+  );
+}
+
+// The placeholders below cover most of a new collage, so they let the press
+// through (useTap): it still selects and drags the collage, and only a tap
+// opens the photo picker.
+
+/** An open template slot waiting for a photo. */
+function OpenSlot({ id, index, style, onPick }) {
+  const tap = useTap(onPick);
+  return (
+    <div data-tile-id={id} className="relative overflow-hidden border-2 border-dashed border-slate-300 bg-slate-100/90" style={style}>
+      <button
+        type="button"
+        className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-[14px] font-medium text-slate-400 hover:bg-blue-50 hover:text-blue-600"
+        aria-label={`Add photo to slot ${index + 1}`}
+        {...tap}
+      >
+        <ImagePlus size={26} strokeWidth={1.5} />
+        Add photo
+      </button>
+    </div>
+  );
+}
+
+/** A collage with no tiles at all (a custom layout whose photos were all removed). */
+function EmptyCollage({ onPick }) {
+  const tap = useTap(onPick);
+  return (
+    <button
+      type="button"
+      className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100/80 text-[15px] font-medium text-slate-500 hover:text-blue-600"
+      {...tap}
+    >
+      <ImagePlus size={30} strokeWidth={1.5} />
+      Add photos to your collage
+      <span className="text-[12px] font-normal opacity-75">Pick several at once, or drop them here</span>
     </button>
   );
 }
@@ -163,23 +201,13 @@ export default function CollageElementContent({ element, editable, editing, acti
 
     if (!isFilled(item)) {
       return (
-        <div
+        <OpenSlot
           key={item.id}
-          data-tile-id={item.id}
-          className="relative overflow-hidden border-2 border-dashed border-slate-300 bg-slate-100/90"
+          id={item.id}
+          index={index}
           style={{ ...placement, borderRadius: layout.radius }}
-        >
-          <button
-            type="button"
-            className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-[14px] font-medium text-slate-400 hover:bg-blue-50 hover:text-blue-600"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => onPickMedia?.(element.id, "image/*", fillSlotPatch(item.id), { multiple: true })}
-            aria-label={`Add photo to slot ${index + 1}`}
-          >
-            <ImagePlus size={26} strokeWidth={1.5} />
-            Add photo
-          </button>
-        </div>
+          onPick={() => onPickMedia?.(element.id, "image/*", fillSlotPatch(item.id), { multiple: true })}
+        />
       );
     }
 
@@ -264,18 +292,7 @@ export default function CollageElementContent({ element, editable, editing, acti
       {collage.items.length > 0 ? (
         <CollageLayout collage={collage} renderTile={renderTile} />
       ) : (
-        editable && (
-          <button
-            type="button"
-            className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100/80 text-[15px] font-medium text-slate-500 hover:text-blue-600"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={addPhotos}
-          >
-            <ImagePlus size={30} strokeWidth={1.5} />
-            Add photos to your collage
-            <span className="text-[12px] font-normal opacity-75">Pick several at once, or drop them here</span>
-          </button>
-        )
+        editable && <EmptyCollage onPick={addPhotos} />
       )}
 
       {dropActive && (

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { Copy, Move, RotateCw, X } from "lucide-react";
 import { ELEMENT_KIND, hasEditMode } from "../../../lib/canvasElements";
+import { DRAG_THRESHOLD } from "../../../lib/canvasTap";
+import { pageClipPath } from "../../../lib/canvasClip";
 
 const MIN_SIZE = 24;
-const DRAG_THRESHOLD = 4; // screen px a press must travel before it becomes a drag
 const KEEP_VISIBLE = 40; // px of an element that must stay on the page after a drag
 const KEEP_ASPECT = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STICKER, ELEMENT_KIND.POLAROID]);
 const COARSE_POINTER = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
@@ -58,6 +59,7 @@ export default function CanvasElement({
     onLive?.(next);
   };
   const view = { ...element, ...follow, ...live };
+  const clipPath = pageClipPath(view, pageWidth);
 
   const commitLive = () => {
     const cur = liveRef.current;
@@ -220,7 +222,8 @@ export default function CanvasElement({
       onPointerDown={(e) => startMove(e, { allowEdit: true })}
       onDoubleClick={() => hasEditMode(element) && actions.edit(element.id)}
     >
-      {children}
+      {/* Readers only see the part on the paper, so the content is cut there too; the chrome isn't. */}
+      {clipPath ? <div className="h-full w-full" style={{ clipPath }}>{children}</div> : children}
 
       {typeof dropTarget === "string" && (
         <span

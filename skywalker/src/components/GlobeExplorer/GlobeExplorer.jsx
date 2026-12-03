@@ -1,7 +1,12 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
-import PhotoGlobe from "../PhotoGlobe/PhotoGlobe";
-import PhotoGallery from "../PhotoGallery/PhotoGallery";
+import GlobeView from "../GlobeView/GlobeView";
+import PhotoPanel from "../PhotoPanel/PhotoPanel";
+import GlobeControls from "../GlobeControls/GlobeControls";
+import PhotoMapStatus from "../PhotoMapLayer/PhotoMapStatus";
+import { usePhotoMap } from "../PhotoMapLayer/usePhotoMap";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { Earth, Flame, MapPin } from "lucide-react";
 import PhotoLightbox from "../PhotoLightbox/PhotoLightbox";
 import PinDropButton from "../PinDropButton/PinDropButton";
 import PinNamePopover from "../PinNamePopover/PinNamePopover";
@@ -11,6 +16,7 @@ import PinQuickCard from "../PinQuickCard/PinQuickCard";
 import AttachStoriesDialog from "../PinQuickCard/AttachStoriesDialog";
 import TripDialog from "../TripPicker/TripDialog";
 import AddStopPopover from "../AddStopPopover/AddStopPopover";
+import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
 import { getPhotos } from "../../lib/photoStore";
 import { collectMedia } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
@@ -20,6 +26,7 @@ import * as pinStore from "../../lib/pinStore";
 import { buildStoryPins, isShownByStop, materializePin, pinsNear } from "../../lib/pinStore";
 import { useDataChanges } from "../../lib/liveSync";
 import { isPointInView, clusterPhotosByLocation, hasCoords } from "../../lib/geo";
+import { postForPhoto } from "../../lib/photoMap";
 import { useAuth } from "../../lib/auth";
 import { useGlobeSession } from "../../lib/globeSession";
 import { useGlobePrefs } from "../../lib/globePrefs";
@@ -27,16 +34,62 @@ import { usePageSearch, useSearch } from "../../lib/search";
 import { matchesQuery } from "../../lib/textMatch";
 import { useGlobeSearch } from "../../hooks/useGlobeSearch";
 import { useLatestOnly } from "../../hooks/useLatestOnly";
+import { useBlogPlaces } from "../../hooks/useBlogPlaces";
+import { usePlaceFilter } from "../../hooks/usePlaceFilter";
+import { makePlace, uniquePlaces } from "../../lib/blogPlaces";
+import { dateYear } from "../../lib/dateFilters";
 import { useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../lib/errors";
+import { ACCOUNT_PATH, returnPathOf } from "../../lib/routes";
 import "./GlobeExplorer.css";
 
 const HOVER_FLY_DEBOUNCE_MS = 250;
+// The globe's default framing, and how close (altitude, in globe radii) the
+// camera must be before the "whole globe" button shows.
+const WHOLE_GLOBE_ALTITUDE = 2.1;
+const ZOOMED_IN_ALTITUDE = 1.3;
 // On phones the quick card is a bottom sheet; aim the camera this many degrees
 // south of a picked pin so the pin sits above the sheet instead of under it.
 const SHEET_LAT_OFFSET_DEG = 3;
 
+/** Every calendar year from `start` through `end` (yyyy-mm-dd; `end` optional). */
+function yearsBetween(start, end) {
+  const from = dateYear(start);
+  if (!Number.isFinite(from)) return [];
+  const to = dateYear(end);
+  const years = [];
+  for (let y = from; y <= (Number.isFinite(to) && to >= from ? to : from); y += 1) years.push(y);
+  return years;
+}
+const postYears = (b) => [dateYear(b.postDate ?? b.date)].filter(Number.isFinite);
+const photoYears = (p) => [dateYear(p.timestamp)].filter(Number.isFinite);
+const tripYears = (t) => yearsBetween(t.startDate, t.endDate);
+/** Years a globe pin covers: its posts', trips' and photos'. */
+const pinYears = (pin) => [...new Set([...pin.posts.flatMap(postYears), ...pin.trips.flatMap(tripYears), ...pin.photos.flatMap(photoYears)])];
+
 const reportLoadError = (what) => (err) => console.error(`Failed to load ${what}`, err);
+
+// Its own chunk (it has a second, small map): only loads when Places opens.
+const PlacesView = lazy(() => import("../PlacesView/PlacesView"));
+
+/**
+ * A photo map photo in the shape the shared viewer (PhotoLightbox) reads,
+ * with the post it belongs to (config link, else same days and nearby;
+ * see postForPhoto) so the viewer can link to it.
+ */
+const toViewerItem = (photo, posts) => ({
+  id: photo.id,
+  origin: "photo-map",
+  type: "image",
+  url: photo.imageUrl,
+  thumbUrl: photo.thumbnailUrl,
+  locationName: photo.placeName,
+  countryCode: "",
+  timestamp: photo.takenAt,
+  caption: photo.caption ?? "",
+  source: photo.source ?? "",
+  blogId: postForPhoto(photo, posts),
+});
 
 /** "pin=…&trip=…&stop=…" for the editor/gallery deep links that start inside a location (and trip, and stop). */
 const hierarchyQuery = (pin, trip, stop = null) =>
@@ -76,7 +129,7 @@ export default function GlobeExplorer({
   // Shared with the other GlobeExplorer mount (/#globe <-> /globe): pick up
   // where it left off. Read once, on mount. A deep link (focusRequest) brings
   // its own target, so it skips the restored selection; its fly target
-  // already wins over the restored camera inside PhotoGlobe.
+  // already wins over the restored camera inside GlobeMap.
   const session = useGlobeSession();
   const { user, canEdit } = useAuth();
   const userId = user?.id ?? null;
@@ -110,6 +163,12 @@ export default function GlobeExplorer({
   const [activePhotoId, setActivePhotoId] = useState(null);
   const [flyTarget, setFlyTarget] = useState(null);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  // Shows the "whole globe" button once the camera is in close.
+  const [isZoomedIn, setIsZoomedIn] = useState(() => (restored.camera?.altitude ?? WHOLE_GLOBE_ALTITUDE) < ZOOMED_IN_ALTITUDE);
+  const zoomedInRef = useRef(isZoomedIn);
+  // The gallery list as it was when the viewer opened: the viewer pages
+  // through it, and it mustn't shift as "Current view" follows the camera.
+  const [lightboxList, setLightboxList] = useState(null);
 
   const [isPlacingPin, setIsPlacingPin] = useState(false);
   // { lat, lng, placeName? } — the red pin anchored on the globe while its
@@ -207,17 +266,53 @@ export default function GlobeExplorer({
   );
   const pinTitles = useMemo(() => new Map(customPins.map((p) => [p.id, p.title])), [customPins]);
 
+  // The shared Continent -> Country -> City (+ year) filter, as on the
+  // homepage's "My Blogs" / "My Trips" — its own instance, so it never
+  // touches theirs. It narrows pins, trip routes, post markers and photos.
+  const { placesById, countryFeatures } = useBlogPlaces(blogs, trips);
+  const photoPlace = useCallback(
+    (p) => makePlace({ continent: p.continent, countryCode: p.countryCode, country: p.countryName, city: p.locationName }, countryFeatures),
+    [countryFeatures]
+  );
+  const tripPlaces = useCallback(
+    (trip) =>
+      uniquePlaces(
+        (trip.stops ?? []).map((s) =>
+          makePlace({ continent: s.continent, countryCode: s.countryCode, country: s.country, city: s.locationName }, countryFeatures)
+        )
+      ),
+    [countryFeatures]
+  );
+  // A pin is in every place it, its trips' stops, its posts and its photos are in.
+  const pinPlaces = useCallback(
+    (pin) =>
+      uniquePlaces([
+        pin.countryCode ? makePlace({ countryCode: pin.countryCode, country: pin.countryName, city: pin.city }, countryFeatures) : null,
+        ...pin.trips.flatMap(tripPlaces),
+        ...pin.posts.flatMap((b) => placesById.get(b.id) ?? []),
+        ...pin.photos.map(photoPlace),
+      ]),
+    [countryFeatures, tripPlaces, placesById, photoPlace]
+  );
+  const placeFilter = usePlaceFilter(storyPins, { placesOf: pinPlaces, yearsOf: pinYears });
+  const { matches: matchesPlace, hasActiveFilters: placeFilterActive } = placeFilter;
+
   // The navbar search drives this globe, hiding pins that don't match.
   const { query: navQuery, setQuery: setNavQuery } = useSearch();
   const pinQuery = useDeferredValue(searchActive ? navQuery.trim() : "");
   const visiblePhotos = useMemo(
-    () => (pinQuery ? photos.filter((p) => matchesQuery(pinQuery, p.locationName, p.countryName, p.continent)) : photos),
-    [photos, pinQuery]
+    () =>
+      photos.filter(
+        (p) =>
+          (!placeFilterActive || matchesPlace([photoPlace(p)], photoYears(p))) &&
+          (!pinQuery || matchesQuery(pinQuery, p.locationName, p.countryName, p.continent))
+      ),
+    [photos, pinQuery, placeFilterActive, matchesPlace, photoPlace]
   );
   const visibleCustomPins = useMemo(
     () =>
       pinQuery
-        ? storyPins.filter((p) =>
+        ? placeFilter.filtered.filter((p) =>
             matchesQuery(
               pinQuery,
               p.title,
@@ -228,22 +323,30 @@ export default function GlobeExplorer({
               p.photos.map((ph) => [ph.caption, ph.tags])
             )
           )
-        : storyPins,
-    [storyPins, pinQuery]
+        : placeFilter.filtered,
+    [placeFilter.filtered, pinQuery]
   );
-  // Trips at the visible pins: each placed stop is a pin, multi-stop routes get arcs.
+  // Trips at the visible pins: each placed stop is a pin, multi-stop routes get
+  // arcs. With a place filter on, only the routes that go there.
   const visibleJourneys = useMemo(
-    () => visibleCustomPins.flatMap((pin) => pin.trips.filter((t) => t.stops?.length > 0).map((trip) => ({ trip, pinId: pin.id }))),
-    [visibleCustomPins]
+    () =>
+      visibleCustomPins.flatMap((pin) =>
+        pin.trips
+          .filter((t) => t.stops?.length > 0 && (!placeFilterActive || matchesPlace(tripPlaces(t), tripYears(t))))
+          .map((trip) => ({ trip, pinId: pin.id }))
+      ),
+    [visibleCustomPins, placeFilterActive, matchesPlace, tripPlaces]
   );
   // A location whose trip already stops on that spot is drawn by the stop pin.
   const globeLocationPins = useMemo(() => visibleCustomPins.filter((p) => !isShownByStop(p)), [visibleCustomPins]);
   const visibleBlogs = useMemo(
     () =>
-      pinQuery
-        ? mappableBlogs.filter((b) => matchesQuery(pinQuery, b.title, b.location.name, b.countryName, b.city))
-        : mappableBlogs,
-    [mappableBlogs, pinQuery]
+      mappableBlogs.filter(
+        (b) =>
+          (!placeFilterActive || matchesPlace(placesById.get(b.id) ?? [], postYears(b))) &&
+          (!pinQuery || matchesQuery(pinQuery, b.title, b.location.name, b.countryName, b.city))
+      ),
+    [mappableBlogs, pinQuery, placeFilterActive, matchesPlace, placesById]
   );
 
   // Blog -> globe deep link: fly to the blog's coordinate on arrival.
@@ -358,7 +461,7 @@ export default function GlobeExplorer({
     [flyToPin]
   );
 
-  // PhotoGlobe already passes null when the selected pin is clicked again.
+  // GlobeMap already passes null when the selected pin is clicked again.
   const handleCustomPinClick = selectStoryPin;
 
   // A stop pin opens its trip's location card, focused on that stop.
@@ -404,7 +507,8 @@ export default function GlobeExplorer({
     setActivePhotoId(photo.id);
     if (hasCoords(photo)) setFlyTarget({ lat: photo.lat, lng: photo.lng });
     setLightboxPhoto(photo);
-  }, []);
+    setLightboxList(photosWithBlog);
+  }, [photosWithBlog]);
 
   const handlePinDropAt = useCallback((coords, placeName = null) => {
     setPendingPin({ lat: coords.lat, lng: coords.lng, placeName });
@@ -412,8 +516,8 @@ export default function GlobeExplorer({
   }, []);
 
   const goToSignIn = useCallback(
-    () => navigate("/account", { state: { from: location.pathname } }),
-    [navigate, location.pathname]
+    () => navigate(ACCOUNT_PATH, { state: { from: returnPathOf(location) } }),
+    [navigate, location]
   );
 
   // Gate for every pin-placement path; viewers are sent to sign in.
@@ -620,8 +724,131 @@ export default function GlobeExplorer({
     (pov) => {
       session.camera = pov;
       stopPromptTrackRef.current?.();
+      // Runs every frame: only re-render when crossing the threshold.
+      const zoomedIn = pov.altitude < ZOOMED_IN_ALTITUDE;
+      if (zoomedIn !== zoomedInRef.current) {
+        zoomedInRef.current = zoomedIn;
+        setIsZoomedIn(zoomedIn);
+      }
     },
     [session]
+  );
+
+  // Back out to the whole globe, over roughly where the user was looking.
+  const handleZoomOut = useCallback(() => {
+    const here = session.camera ?? { lat: 15, lng: 95 };
+    setFlyTarget({ lat: here.lat * 0.5, lng: here.lng, altitude: WHOLE_GLOBE_ALTITUDE, fitGlobe: true });
+  }, [session]);
+
+  // Photo map (/globe only): heatmap of imported photos, day dots, photo pin.
+  const photoMap = usePhotoMap(variant === "standalone");
+  const hasPhotoMap = photoMap.status === "ready";
+  const handleRecenter = useCallback(() => {
+    const target = photoMap.recenterTarget();
+    if (target) setFlyTarget(target);
+  }, [photoMap]);
+  // Back to wherever the user came from; home when /globe was opened directly.
+  const handleBack = useCallback(() => {
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate("/");
+  }, [navigate]);
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  // Places screen: /globe?view=places, so the browser's back button closes it.
+  const isPlacesOpen = variant === "standalone" && hasPhotoMap && new URLSearchParams(location.search).get("view") === "places";
+  const openedPlacesRef = useRef(false);
+  const openPlaces = useCallback(() => {
+    openedPlacesRef.current = true;
+    navigate({ search: "?view=places" });
+  }, [navigate]);
+  const closePlaces = useCallback(() => {
+    // Opened here: step back (drops the entry); opened from a link: just strip it.
+    if (openedPlacesRef.current) navigate(-1);
+    else navigate({ search: "" }, { replace: true });
+    openedPlacesRef.current = false;
+  }, [navigate]);
+
+  const { showHeatmap, setShowHeatmap, focusPlace } = photoMap;
+  // Shared by the globe's "…" menu and the Places screen's.
+  const viewMenuItems = useMemo(
+    () => [
+      ...(hasPhotoMap ? [{ id: "heatmap", label: "Photo heatmap", icon: Flame, checked: showHeatmap, onSelect: () => setShowHeatmap((v) => !v) }] : []),
+      { id: "whole-globe", label: "Show whole globe", icon: Earth, onSelect: handleZoomOut },
+    ],
+    [hasPhotoMap, showHeatmap, setShowHeatmap, handleZoomOut]
+  );
+  const menuItems = useMemo(
+    () => [...(hasPhotoMap ? [{ id: "places", label: "Places", icon: MapPin, onSelect: openPlaces }] : []), ...viewMenuItems],
+    [hasPhotoMap, openPlaces, viewMenuItems]
+  );
+  // A place picked: back to the map, filtered to it, flying there.
+  const handlePlaceSelect = useCallback(
+    (place) => {
+      const target = focusPlace(place.name);
+      closePlaces();
+      if (target) setFlyTarget(target);
+    },
+    [focusPlace, closePlaces]
+  );
+
+  // How much of the map the phone photo sheet covers: fly-tos centre above it.
+  const cameraPaddingRef = useRef({ bottom: 0 });
+  // Set when the sheet comes to rest: the globe re-centres above it.
+  const [sheetInset, setSheetInset] = useState(0);
+  const handleSheetInset = useCallback((px) => {
+    cameraPaddingRef.current = { bottom: px };
+    setSheetInset(Math.round(px));
+  }, []);
+
+  // Photo map photos open in the shared viewer, paging through all of them.
+  const { selectPhoto, selectDate, targetForDate, photoById } = photoMap;
+  const mapViewerItems = useMemo(() => photoMap.photos.map((p) => toViewerItem(p, blogs)), [photoMap.photos, blogs]);
+  const openMapPhoto = useCallback(
+    (photo) => {
+      setLightboxPhoto(mapViewerItems.find((item) => item.id === photo.id) ?? toViewerItem(photo, blogs));
+      setLightboxList(mapViewerItems);
+    },
+    [mapViewerItems, blogs]
+  );
+  // A tile in the sheet: select it on the map (no zoom change) and open it.
+  const handleMapPhotoClick = useCallback(
+    (photo) => {
+      selectPhoto(photo);
+      setFlyTarget({ lat: photo.lat, lng: photo.lng, keepZoom: true });
+      openMapPhoto(photo);
+    },
+    [selectPhoto, openMapPhoto]
+  );
+  // Scrolled the sheet to another day: select it and frame its photos.
+  const handleDateSettled = useCallback(
+    (date) => {
+      selectDate(date);
+      const target = targetForDate(date);
+      if (target) setFlyTarget(target);
+    },
+    [selectDate, targetForDate]
+  );
+  // Paging the viewer through map photos moves the map's selection along.
+  const handleViewerNavigate = useCallback(
+    (item) => {
+      setLightboxPhoto(item);
+      const photo = item.origin === "photo-map" ? photoById(item.id) : null;
+      if (photo) selectPhoto(photo);
+    },
+    [photoById, selectPhoto]
+  );
+  // The globe's view of the photo map; a tap on its photo pin opens the viewer.
+  const globePhotoMap = useMemo(() => ({ ...photoMap, onOpenPhoto: openMapPhoto }), [photoMap, openMapPhoto]);
+  const storiesProps = useMemo(
+    () => ({
+      photos: photosWithBlog,
+      filterLabel,
+      activePhotoId,
+      onClearFilter: hasManualFilter ? handleClearFilter : null,
+      onPhotoClick: handlePhotoClick,
+      onPhotoHover: handlePhotoFlyTo,
+      onPhotoInView: handlePhotoFlyTo,
+    }),
+    [photosWithBlog, filterLabel, activePhotoId, hasManualFilter, handleClearFilter, handlePhotoClick, handlePhotoFlyTo]
   );
 
   // The open card's real pin, created first if it's a virtual story-pin. The
@@ -708,14 +935,34 @@ export default function GlobeExplorer({
   // On phones the card is a bottom sheet; the dock (and the homepage's
   // "Back to stories" button) step aside for it in CSS, keyed on this class.
   const isCardOpen = Boolean(selectedStoryPin && !pendingPin);
+  const showPlaceFilter = placeFilter.options.continents.length > 0;
 
   return (
     <div
       className={`globe-explorer globe-explorer--${variant}${showGallery ? "" : " globe-explorer--no-gallery"}${
         isCardOpen ? " globe-explorer--card-open" : ""
-      }`}
+      }${showPlaceFilter ? " globe-explorer--has-place-filter" : ""}`}
     >
-      <div ref={stageRef} className="globe-explorer-stage" data-tour="globe">
+      {/* Phones: Places covers the map, so it's out of reach (inert) meanwhile. */}
+      <div ref={stageRef} className="globe-explorer-stage" data-tour="globe" inert={(isPlacesOpen && !isDesktop) || undefined}>
+        <GlobeControls
+          onBack={variant === "standalone" ? handleBack : null}
+          zoomedIn={isZoomedIn}
+          onZoomOut={handleZoomOut}
+          menuItems={variant === "standalone" ? menuItems : null}
+          menuHidden={isCardOpen}
+          onRecenter={hasPhotoMap ? handleRecenter : null}
+        />
+        <PhotoMapStatus status={photoMap.status} />
+        {showPlaceFilter && (
+          <PlaceFilterBar
+            filter={placeFilter}
+            label="Filter the globe"
+            noun={["place", "places"]}
+            resultCount={visibleCustomPins.length}
+            className="globe-place-filter place-filter--overlay"
+          />
+        )}
         <div className="globe-pin-dock" data-tour="pin-dock">
           <PinDropButton
             isPlacingPin={isPlacingPin}
@@ -734,8 +981,15 @@ export default function GlobeExplorer({
           resetKey={location.pathname}
           fallback={<div className="globe-explorer-fallback">The 3D globe couldn&rsquo;t load on this device.</div>}
         >
-          <PhotoGlobe
+          <GlobeView
             ref={globeRef}
+            // Homepage: one finger / plain wheel scrolls the page past the globe,
+            // and the map only downloads once the globe is about to be seen.
+            cooperativeGestures={variant === "embedded"}
+            deferUntilVisible={variant === "embedded"}
+            photoMap={hasPhotoMap ? globePhotoMap : null}
+            cameraPadding={cameraPaddingRef}
+            bottomInset={sheetInset}
             photos={visiblePhotos}
             customPins={globeLocationPins}
             journeys={visibleJourneys}
@@ -814,18 +1068,30 @@ export default function GlobeExplorer({
       </div>
 
       {showGallery && (
-        <div className="globe-explorer-gallery">
-          <PhotoGallery
-            photos={photosWithBlog}
-            filterLabel={filterLabel}
-            activePhotoId={activePhotoId}
-            onClearFilter={hasManualFilter ? handleClearFilter : null}
-            onPhotoClick={handlePhotoClick}
-            onPhotoHover={handlePhotoFlyTo}
-            onPhotoInView={handlePhotoFlyTo}
-          />
-        </div>
+        <PhotoPanel
+          photoMap={photoMap}
+          stories={storiesProps}
+          onPhotoClick={handleMapPhotoClick}
+          onDateSettled={handleDateSettled}
+          onInsetChange={handleSheetInset}
+          hidden={isCardOpen}
+          covered={isPlacesOpen}
+        />
       )}
+
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {isPlacesOpen && (
+            <PlacesView
+              key="places"
+              places={photoMap.places}
+              onBack={closePlaces}
+              onSelect={handlePlaceSelect}
+              menuItems={viewMenuItems}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
 
       <AnimatePresence>
         {isAttachOpen && selectedStoryPin && (
@@ -859,6 +1125,8 @@ export default function GlobeExplorer({
           <PhotoLightbox
             photo={{ ...lightboxPhoto, blog: lightboxPhoto.blogId ? blogsById.get(lightboxPhoto.blogId) ?? null : null }}
             onClose={() => setLightboxPhoto(null)}
+            photos={lightboxList}
+            onNavigate={handleViewerNavigate}
           />
         )}
       </AnimatePresence>

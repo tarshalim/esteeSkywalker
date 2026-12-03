@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "../../lib/supabase";
-import { ROLE_LABELS, USERNAME_PATTERN, loginEmail, useAuth } from "../../lib/auth";
+import { ROLE_LABELS, USERNAME_PATTERN, authErrorMessage, loginEmail, useAuth } from "../../lib/auth";
 import { AVATARS, avatarFor } from "../../lib/avatars";
 import Avatar from "../../components/Avatar/Avatar";
 import AvatarPicker from "../../components/Avatar/AvatarPicker";
@@ -12,6 +12,8 @@ import { useTheme } from "../../lib/theme";
 import Select from "../../components/Select/Select";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import { errorMessage } from "../../lib/errors";
+import { safeReturnPath } from "../../lib/routes";
+import { onWindowReturn } from "../../lib/windowReturn";
 import "./Account.css";
 
 const GLOBE_TOGGLES = [
@@ -86,11 +88,7 @@ function SignInForm() {
     }
 
     const { data, error } = result;
-    if (error) {
-      if (/already registered/i.test(error.message)) return setError("That username is taken.");
-      if (/invalid login credentials/i.test(error.message)) return setError("Wrong username or password.");
-      return setError(errorMessage(error));
-    }
+    if (error) return setError(authErrorMessage(error, mode));
     // No session means "Confirm email" is still on in Supabase — the synthetic
     // address can't receive the link. Delete the dead account so the username
     // isn't left taken.
@@ -102,7 +100,7 @@ function SignInForm() {
       }
       return setError("Sign-up needs email confirmation turned off in Supabase.");
     }
-    navigate(location.state?.from ?? "/", { replace: true });
+    navigate(safeReturnPath(location.state?.from), { replace: true });
   };
 
   const isSignIn = mode === "signin";
@@ -203,7 +201,9 @@ function Profile({ user }) {
       <p className="account-muted">Signed in as {username}</p>
       <p className={`account-role account-role--${role}`}>{ROLE_LABELS[role]}</p>
       {isPending ? (
-        <p className="account-muted">Your account is waiting for a super admin to approve it.</p>
+        <p className="account-muted">
+          Your account is waiting for a super admin to approve it. This updates when you come back to this tab.
+        </p>
       ) : (
         !isAdmin && (
           <p className="account-muted">Your account is read-only. Ask a super admin to make you an admin to edit.</p>
@@ -332,14 +332,24 @@ function AccountsPanel({ currentUserId }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    supabase
-      .from("profiles")
-      .select("id, username, role")
-      .order("created_at")
-      .then(({ data, error }) => {
-        if (error) setError(errorMessage(error));
-        else setAccounts(data);
-      });
+    let cancelled = false;
+    const load = () =>
+      supabase
+        .from("profiles")
+        .select("id, username, role")
+        .order("created_at")
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (error) setError(errorMessage(error));
+          else setAccounts(data);
+        });
+    load();
+    // Pick up sign-ups made (and changes by other super admins) while away.
+    const off = onWindowReturn(load);
+    return () => {
+      cancelled = true;
+      off();
+    };
   }, []);
 
   const changeRole = async (id, role) => {

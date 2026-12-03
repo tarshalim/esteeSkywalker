@@ -1,0 +1,112 @@
+/* Floating frosted round buttons over the globe stage. Corners: back and
+   zoom-out top-left (nothing else lives there), menu top-right (hidden while
+   the desktop location card sits there), recenter bottom-right above the
+   map credits line. The pin dock keeps the bottom-left. */
+.globe-controls-column {
+  position: absolute;
+  z-index: calc(var(--z-hud) + 1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.globe-controls-column.is-top-left {
+  top: 12px;
+  left: 12px;
+}
+.globe-controls-column.is-top-right {
+  top: 12px;
+  right: 12px;
+}
+.globe-controls-column.is-bottom-right {
+  right: 12px;
+  bottom: calc(30px + var(--stage-safe-bottom, 0px));
+}
+
+.globe-control {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  color: #1f2937;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.globe-control:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+.globe-control:active {
+  transform: scale(0.94);
+}
+.globe-control:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+:root.dark .globe-control {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.6);
+  color: #f1f5f9;
+}
+:root.dark .globe-control:hover {
+  background: rgba(30, 41, 59, 0.85);
+}
+
+.globe-menu {
+  position: relative;
+}
+.globe-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+  transform-origin: top right;
+}
+:root.dark .globe-menu-list {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(30, 41, 59, 0.95);
+}
+.globe-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.globe-menu-item:hover,
+.globe-menu-item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.globe-menu-label {
+  flex: 1;
+}
+.globe-menu-icon-gap {
+  width: 17px;
+}
+.globe-menu-check {
+  color: var(--blue);
+}

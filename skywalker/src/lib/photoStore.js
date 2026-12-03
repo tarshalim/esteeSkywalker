@@ -3,6 +3,7 @@ import { createCollection } from "./collection";
 import { notifyDataChanged } from "./liveSync";
 import { dateYear } from "./dateFilters";
 import { MOCK_KEYS } from "./mockCascades";
+import { roundPublicCoord } from "./geo";
 
 // Gallery API (photos and videos): Supabase `gallery_items` table when
 // configured, otherwise a localStorage mock. Every function returns a Promise
@@ -58,8 +59,9 @@ export async function createPhoto({
     type,
     url,
     thumbUrl: thumbUrl || url,
-    lat,
-    lng,
+    // A photo's GPS is stored only to ~1 km (geo.roundPublicCoord), never exactly.
+    lat: roundPublicCoord(lat),
+    lng: roundPublicCoord(lng),
     countryCode,
     countryName,
     continent,

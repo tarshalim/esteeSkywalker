@@ -1,17 +1,52 @@
+import { Buffer } from "node:buffer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A fake Supabase client: `tables` holds each table's `data` values, and
 // `removed` records what storage was asked to delete.
-const fake = vi.hoisted(() => ({ tables: {}, removed: [] }));
+const fake = vi.hoisted(() => ({ tables: {}, removed: [], uploaded: [] }));
 vi.mock(import("./supabase"), async (importOriginal) => ({
   ...(await importOriginal()),
   supabase: {
     from: (table) => ({ select: async () => ({ data: (fake.tables[table] ?? []).map((data) => ({ data })), error: null }) }),
-    storage: { from: () => ({ remove: async (paths) => (fake.removed.push(...paths), { error: null }) }) },
+    storage: {
+      from: () => ({
+        remove: async (paths) => (fake.removed.push(...paths), { error: null }),
+        upload: async (path, body, options) => (fake.uploaded.push({ path, body, options }), { error: null }),
+        getPublicUrl: (path) => ({ data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/media/${path}` } }),
+      }),
+    },
   },
 }));
 
-const { deleteOrphanedMedia } = await import("./files");
+const { deleteOrphanedMedia, fileToUrl } = await import("./files");
+const { jpegWithMetadata } = await import("../test/exifFixtures");
+const { default: exifr } = await import("exifr");
+
+describe("fileToUrl", () => {
+  beforeEach(() => {
+    fake.uploaded = [];
+  });
+
+  it("uploads photos without their GPS, keeping the orientation", async () => {
+    const photo = new File([await jpegWithMetadata({ orientation: 6 })], "IMG_0001.JPG", { type: "image/jpeg" });
+    expect((await exifr.parse(Buffer.from(await photo.arrayBuffer()), { gps: true })).latitude).toBeDefined();
+
+    const url = await fileToUrl(photo);
+    const [{ body, path }] = fake.uploaded;
+    const sent = await exifr.parse(Buffer.from(await body.arrayBuffer()), { gps: true, translateValues: false });
+    expect(sent?.latitude).toBeUndefined();
+    expect(sent?.Orientation).toBe(6);
+    // Stored under a random name: the original file name never reaches storage.
+    expect(path).toMatch(/^\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.jpg$/i);
+    expect(url).toContain(path);
+  });
+
+  it("passes videos through unchanged", async () => {
+    const clip = new File([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70])], "clip.mp4", { type: "video/mp4" });
+    await fileToUrl(clip);
+    expect(fake.uploaded[0].body).toBe(clip);
+  });
+});
 
 const url = (path) => `https://x.supabase.co/storage/v1/object/public/media/${path}`;
 

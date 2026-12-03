@@ -1,0 +1,33 @@
+{
+  "sourceDir": "C:/Users/you/Pictures/photo-map-source",
+  "outputDir": "public/photo-map",
+  "publicPath": "/photo-map/",
+
+  "allowlist": [
+    "2025/singapore/IMG_0001.jpg",
+    "2025/johor/*.HEIC",
+    "takeout/Photos from 2024/**"
+  ],
+  "allowlistFile": null,
+
+  "defaultHiddenZoneRadiusKm": 1.5,
+  "hiddenZones": [
+    { "name": "Home", "lat": 0.0, "lng": 0.0, "radiusKm": 1.5 },
+    { "name": "Work", "lat": 0.0, "lng": 0.0 }
+  ],
+
+  "sources": [
+    { "match": "nas/**", "label": "NAS" },
+    { "match": "phone/**", "label": "iPhone" }
+  ],
+  "defaultSource": "Photo folder",
+
+  "postLinks": [
+    { "match": "2025/japan/**", "blogId": "my-japan-trip" }
+  ],
+
+  "maxImageSize": 2048,
+  "thumbSize": 256,
+  "quality": 82,
+  "placeSearchKm": 80
+}

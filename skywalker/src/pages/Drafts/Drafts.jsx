@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { CheckCircle2, Circle, ImageOff, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
-import { deleteBlog, getBlogs } from "../../lib/blogStore";
+import { deleteBlog, getBlogs, isPublished } from "../../lib/blogStore";
 import { draftChecklist } from "../../lib/blogTaxonomy";
 import { realCover } from "../../lib/media";
 import { useAsync } from "../../hooks/useAsync";
@@ -138,7 +138,7 @@ export default function Drafts() {
   const [actionError, setActionError] = useState(null);
 
   const drafts = blogs
-    .filter((b) => b.status === "draft")
+    .filter((b) => !isPublished(b))
     .sort((a, b) => (b.updatedAt ?? b.createdAt ?? "").localeCompare(a.updatedAt ?? a.createdAt ?? ""));
 
   const handleDelete = async (draft) => {

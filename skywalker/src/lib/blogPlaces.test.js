@@ -4,6 +4,8 @@ import {
   blogPlaces,
   buildGazetteer,
   cityKey,
+  inContinent,
+  makePlace,
   matchesPlaceFilter,
   placeFilterCrumbs,
   placeFilterOptions,
@@ -12,6 +14,7 @@ import {
   selectCountry,
   stopsForPost,
   toggleCity,
+  uniquePlaces,
 } from "./blogPlaces";
 import { createImageElement } from "./canvasElements";
 
@@ -179,5 +182,38 @@ describe("matching and options", () => {
       "🇨🇳 China",
       "Chengdu, Xi'an",
     ]);
+  });
+});
+
+describe("makePlace / uniquePlaces / inContinent", () => {
+  it("fills the continent from the country and drops a city that only repeats the country", () => {
+    expect(makePlace({ countryCode: "JP", country: "Japan", city: "Kyoto, Kansai" })).toEqual({
+      continent: "Asia",
+      countryCode: "JP",
+      country: "Japan",
+      city: "Kyoto",
+    });
+    expect(makePlace({ countryCode: "JP", country: "Japan", city: "Japan" }).city).toBe("");
+  });
+
+  it("dedupes by country + city and drops a country-only entry when a city covers it", () => {
+    const places = uniquePlaces([
+      makePlace({ countryCode: "CN", country: "China", city: "" }),
+      makePlace({ countryCode: "CN", country: "China", city: "Chengdu" }),
+      makePlace({ countryCode: "CN", country: "China", city: "chengdu " }),
+      null,
+      makePlace({ countryCode: "PE", country: "Peru", city: "" }),
+    ]);
+    expect(places.map((p) => `${p.countryCode}:${p.city}`)).toEqual(["CN:Chengdu", "PE:"]);
+  });
+
+  it("matches any place on the continent, and everything for no continent", () => {
+    const places = [
+      makePlace({ continent: "Asia", countryCode: "CN", country: "China" }),
+      makePlace({ continent: "South America", countryCode: "PE", country: "Peru" }),
+    ];
+    expect(inContinent(places, "Asia")).toBe(true);
+    expect(inContinent(places, "Europe")).toBe(false);
+    expect(inContinent([], "")).toBe(true);
   });
 });

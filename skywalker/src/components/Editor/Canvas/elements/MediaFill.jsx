@@ -5,6 +5,7 @@ import { isDirectVideo, withFirstFramePoster } from "../../../../lib/media";
 import { parseYouTubeId } from "../../../../lib/mediaUrl";
 import { attachTrim, hasTrim, readTrim } from "../../../../lib/mediaTrim";
 import TrimmedEmbed from "../../TrimmedEmbed";
+import { useTap } from "./useTap";
 
 // Canvas videos loop unless the author turns it off.
 const VIDEO_LOOPS_BY_DEFAULT = true;
@@ -63,16 +64,19 @@ export default function MediaFill({ src, type, editable, fit = "cover", classNam
   return <img src={src} alt="" draggable={false} className={`w-full h-full ${className}`} style={{ objectFit: fit }} />;
 }
 
-/** Placeholder for an empty photo slot: one tap opens the file picker. */
+/**
+ * Placeholder for an empty photo slot: a tap opens the file picker. It fills
+ * the element, so a press still selects it and a drag moves it (useTap).
+ */
 export function MediaPlaceholder({ label = "Add photo or video", onPick, dark = false }) {
+  const tap = useTap(onPick);
   return (
     <button
       type="button"
       className={`w-full h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
         dark ? "bg-slate-800 text-slate-300" : "bg-slate-100/80 text-slate-500"
       }`}
-      onPointerDown={(e) => onPick && e.stopPropagation()}
-      onClick={onPick}
+      {...tap}
       disabled={!onPick}
     >
       <ImagePlus size={18} />

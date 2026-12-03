@@ -27,3 +27,13 @@ dist-ssr
 *.sw?
 
 .claude/settings.local.json
+
+# Photo map import (scripts/photo-map). Private: the config holds the
+# hidden zones (e.g. around home) and the manifest maps source files to ids.
+photo-map.config.json
+photo-map.manifest.json
+photo-map-source/
+scripts/.cache/
+# Published output. Ignored until it's been reviewed; remove this line to
+# commit the photos you've checked.
+public/photo-map/

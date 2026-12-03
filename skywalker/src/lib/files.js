@@ -1,4 +1,5 @@
 import { supabase, MEDIA_BUCKET, unwrap } from "./supabase";
+import { stripImageMetadata } from "./stripMetadata";
 
 export function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -40,9 +41,13 @@ function validateUpload(file) {
 }
 
 // Uploads to Supabase Storage and returns the public URL; falls back to a
-// data URL when Supabase isn't configured.
-export async function fileToUrl(file) {
-  validateUpload(file);
+// data URL when Supabase isn't configured. Photos are stored without their
+// metadata (GPS, camera, dates; see lib/stripMetadata): callers that need
+// the date or location read them from the original `file` first
+// (extractPhotoMetadata), so pins and dates still work.
+export async function fileToUrl(original) {
+  validateUpload(original);
+  const file = await stripImageMetadata(original);
   if (!supabase) return fileToDataUrl(file);
   const ext = extensionOf(file) || "bin";
   const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;

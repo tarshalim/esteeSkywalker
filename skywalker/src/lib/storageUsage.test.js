@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, normalizeUsage, quota } from "./storageUsage";
+import { fileKind, formatBytes, normalizeFiles, normalizeUsage, quota, summarizeFiles } from "./storageUsage";
 
 describe("formatBytes", () => {
   it("formats across units", () => {
@@ -37,5 +37,37 @@ describe("normalizeUsage", () => {
     expect(usage.databaseBytes).toBe(1000);
     expect(usage.blogs[0]).toMatchObject({ title: "Untitled Blog Post", mediaBytes: 300, rowBytes: 20, totalBytes: 320 });
     expect(normalizeUsage(null).blogs).toEqual([]);
+  });
+});
+
+describe("fileKind", () => {
+  it("classifies by bucket, MIME type, then extension", () => {
+    expect(fileKind("blog-drawings", "image/png", "a.png")).toBe("drawing");
+    expect(fileKind("media", "image/jpeg", "a.jpg")).toBe("photo");
+    expect(fileKind("media", "video/quicktime", "a.mov")).toBe("video");
+    expect(fileKind("media", "", "clip.MP4")).toBe("video");
+    expect(fileKind("blog-audio", "", "song")).toBe("audio");
+    expect(fileKind("media", "application/pdf", "a.pdf")).toBe("other");
+  });
+});
+
+describe("normalizeFiles / summarizeFiles", () => {
+  it("maps the RPC payload and totals per kind", () => {
+    const files = normalizeFiles([
+      { bucket: "media", name: "d/a.jpg", bytes: "100", mimetype: "image/jpeg", refs: [{ kind: "blog", id: "b1", title: "Post" }] },
+      { bucket: "media", name: "d/b.mp4", bytes: 300, mimetype: "video/mp4" },
+      { bucket: "media", name: "d/c.png", bytes: 50, mimetype: "image/png", refs: [] },
+    ]);
+    expect(files[0]).toMatchObject({ key: "media/d/a.jpg", kind: "photo", bytes: 100, refs: [{ kind: "blog", id: "b1", title: "Post" }] });
+    expect(files[1].refs).toEqual([]);
+    const sums = summarizeFiles(files);
+    expect(sums.all).toEqual({ count: 3, bytes: 450 });
+    expect(sums.photo).toEqual({ count: 2, bytes: 150 });
+    expect(sums.video).toEqual({ count: 1, bytes: 300 });
+    expect(sums.audio).toBeUndefined();
+  });
+
+  it("treats a null payload as no files", () => {
+    expect(normalizeFiles(null)).toEqual([]);
   });
 });

@@ -42,7 +42,12 @@ function cleanCity(name, countryCode, country) {
   return cityKey(city) === cityKey(country) ? "" : city;
 }
 
-function makePlace({ continent, countryCode, country, city }, countryFeatures) {
+/**
+ * A BlogPlace from loose parts (a stop, a pin, a photo): fills the continent
+ * from the country when missing and drops a city that adds nothing.
+ * @returns {BlogPlace}
+ */
+export function makePlace({ continent, countryCode, country, city }, countryFeatures = []) {
   const code = countryCode || "";
   return {
     continent: continent || (code ? continentForCountryCode(code, countryFeatures, COUNTRY_TO_CONTINENT) : ""),
@@ -144,7 +149,16 @@ export function blogPlaces(blog, { trip = null, gazetteer = [], countryFeatures 
     candidates.push(makePlace({ continent: stop.continent, countryCode: stop.countryCode, country: stop.country, city: stop.locationName }, countryFeatures));
   }
   for (const point of mediaPoints(blog)) candidates.push(placeForPoint(point, gazetteer, countryFeatures));
+  return uniquePlaces(candidates);
+}
 
+/**
+ * Candidate places, unique by country + city (blanks skipped). A country-level
+ * entry is dropped when the same country also appears with a city.
+ * @param {(?BlogPlace)[]} candidates
+ * @returns {BlogPlace[]}
+ */
+export function uniquePlaces(candidates) {
   const byKey = new Map();
   for (const place of candidates) {
     if (!place || (!place.countryCode && !place.continent)) continue;
@@ -154,6 +168,9 @@ export function blogPlaces(blog, { trip = null, gazetteer = [], countryFeatures 
   const places = [...byKey.values()];
   return places.filter((p) => p.city || !places.some((o) => o.city && o.countryCode === p.countryCode && o.continent === p.continent));
 }
+
+/** Just the continent tier: does one of the places sit in `continent` ("" = any)? */
+export const inContinent = (places, continent) => !continent || places.some((p) => p.continent === continent);
 
 /**
  * Does one of the post's places satisfy every chosen tier?

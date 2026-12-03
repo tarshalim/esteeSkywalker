@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { getBlogMusic, musicKey } from "../../lib/music";
+import { isPublished } from "../../lib/blogStore";
 import BlockView from "../Editor/BlockView";
 import CanvasReadOnlyView from "../Editor/Canvas/CanvasReadOnlyView";
 import BackgroundAudioPlayer from "../BackgroundAudioPlayer/BackgroundAudioPlayer";
@@ -43,8 +44,9 @@ export default function BlogReader({ blog, trip = null, toolbar = null, preview 
   const linkLocation = hasCoords(blog.location) && !preview;
   const cover = realCover(blog.coverImage);
   const { user } = useAuth();
+  const published = isPublished(blog);
   // Comments are for published posts; the editor preview may not even be saved.
-  const threads = useSectionThreads(blog.id, { enabled: !preview && blog.status === "published", viewerKey: user?.id });
+  const threads = useSectionThreads(blog.id, { enabled: !preview && published, viewerKey: user?.id });
   const canvasDoc = useMemo(() => importCanvasLayout(blog.canvas), [blog.canvas]);
   const anchorFor = (section) => {
     const label = SECTION_LABELS[section.kind];
@@ -62,7 +64,8 @@ export default function BlogReader({ blog, trip = null, toolbar = null, preview 
           transition={{ duration: 0.6 }}
           className="blog-detail-hero-content"
         >
-          <span className={`blog-detail-status-pill ${blog.status}`}>{blog.status === "draft" ? "Draft" : "Published"}</span>
+          {/* The same rule as the hide_drafts policy and the trail/Drafts split. */}
+          <span className={`blog-detail-status-pill ${published ? "published" : "draft"}`}>{published ? "Published" : "Draft"}</span>
           {trip?.title && (
             <span className="blog-detail-trip-badge">
               📍 Part of Trip: <strong>{trip.title}</strong>

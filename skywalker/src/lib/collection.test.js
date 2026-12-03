@@ -7,8 +7,19 @@ vi.mock(import("./liveSync"), () => ({ notifyDataChanged: () => {} }));
 
 const { createCollection } = await import("./collection");
 const { MOCK_KEYS } = await import("./mockCascades");
-const { upsertBlog, getBlogs, getBlogById, setBlogVisibility, deleteBlog, setBlogsPin, saveTemplate, getTemplates, getTemplateById, deleteTemplate } =
-  await import("./blogStore");
+const {
+  upsertBlog,
+  getBlogs,
+  getBlogById,
+  setBlogVisibility,
+  isPublished,
+  deleteBlog,
+  setBlogsPin,
+  saveTemplate,
+  getTemplates,
+  getTemplateById,
+  deleteTemplate,
+} = await import("./blogStore");
 const { postLocationFields, postLocationPayload } = await import("./postLocation");
 
 // Vitest runs in node: a minimal in-memory localStorage.
@@ -143,6 +154,32 @@ describe("blogStore on the collection (mock mode)", () => {
     expect(await deleteBlog("lima")).toBe(true);
     expect(JSON.parse(localStorage.getItem(MOCK_KEYS.blogs))).toEqual([]);
     await expect(deleteBlog("lima")).rejects.toThrow("This post may already be gone");
+  });
+
+  it("publishes, unpublishes and edits a post without changing its visibility", async () => {
+    const draft = await upsertBlog({ title: "Cusco", startDate: "2026-04-01" });
+    expect(draft.status).toBe("draft");
+    // Publishing needs a country, like the editor's Publish.
+    await expect(setBlogVisibility("cusco", true)).rejects.toThrow("Add a country");
+    expect((await getBlogById("cusco")).status).toBe("draft");
+
+    await upsertBlog({ id: "cusco", countryCode: "PE", countryName: "Peru" });
+    const published = await setBlogVisibility("cusco", true);
+    expect(published).toMatchObject({ status: "published", title: "Cusco", countryCode: "PE", trackX: draft.trackX });
+    // An edit that doesn't mention status keeps it public.
+    expect((await upsertBlog({ id: "cusco", title: "Cusco at dawn" })).status).toBe("published");
+
+    const hidden = await setBlogVisibility("cusco", false);
+    expect(hidden).toMatchObject({ status: "draft", title: "Cusco at dawn", countryCode: "PE" });
+    // Hiding never needs a country, and a missing post says so.
+    await expect(setBlogVisibility("nope", true)).rejects.toThrow("no longer exists");
+  });
+
+  it("treats only status 'published' as public, like the hide_drafts policy", () => {
+    expect(isPublished({ status: "published" })).toBe(true);
+    for (const blog of [{ status: "draft" }, {}, { status: "" }, { status: "Published" }, null, undefined]) {
+      expect(isPublished(blog)).toBe(false);
+    }
   });
 
   it("deleting a post drops its comments and reactions, unattaches its photos and leaves pins, trips and other posts alone", async () => {

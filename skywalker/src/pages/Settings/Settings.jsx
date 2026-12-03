@@ -1,10 +1,28 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
-import { Database, HardDrive, RefreshCw } from "lucide-react";
+import { ChevronDown, Database, HardDrive, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useAsync } from "../../hooks/useAsync";
 import { errorMessage } from "../../lib/errors";
-import { FREE_TIER, fetchStorageUsage, formatBytes, quota } from "../../lib/storageUsage";
+import { deleteBlog } from "../../lib/blogStore";
+import {
+  FREE_TIER,
+  deleteConfirmText,
+  deleteStorageFiles,
+  fetchStorageFiles,
+  fetchStorageUsage,
+  formatBytes,
+  quota,
+} from "../../lib/storageUsage";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
+import { AllFiles, FileList, KindSummary } from "./StorageFiles";
+
+/** Usage plus the file list. A missing file list (RPC not deployed yet) degrades to the usage-only view. */
+async function loadStorage() {
+  const [usage, files] = await Promise.all([fetchStorageUsage(), fetchStorageFiles().catch((err) => err)]);
+  return files instanceof Error ? { ...usage, files: null, filesError: errorMessage(files) } : { ...usage, files, filesError: null };
+}
+
+const ROW_BTN = "grid h-7 w-7 place-items-center rounded-full transition-opacity hover:opacity-80 disabled:opacity-50";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const CARD = "rounded-2xl border-2 p-5";
@@ -17,7 +35,8 @@ function meterColor(pct) {
   return "var(--blue)";
 }
 
-function Meter({ pct, label }) {
+/** `color` overrides the quota colouring, for bars that show a share rather than a limit. */
+function Meter({ pct, label, color }) {
   const shown = Math.min(100, pct);
   return (
     <div
@@ -29,7 +48,7 @@ function Meter({ pct, label }) {
       aria-valuemax={100}
       aria-label={label}
     >
-      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${shown}%`, background: meterColor(pct) }} />
+      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${shown}%`, background: color ?? meterColor(pct) }} />
     </div>
   );
 }
@@ -86,7 +105,7 @@ function BucketList({ buckets, total }) {
                 {b.files} {b.files === 1 ? "file" : "files"} · <strong style={{ color: "var(--text)" }}>{formatBytes(b.bytes)}</strong>
               </span>
             </div>
-            <Meter pct={total > 0 ? (b.bytes / total) * 100 : 0} label={`${b.bucket} share of file storage`} />
+            <Meter pct={total > 0 ? (b.bytes / total) * 100 : 0} label={`${b.bucket} share of file storage`} color="var(--blue)" />
           </li>
         ))}
       </ul>
@@ -94,8 +113,17 @@ function BucketList({ buckets, total }) {
   );
 }
 
-function BlogBreakdown({ usage }) {
-  const { blogs, storageBytes, storageFiles, blogMediaBytes, blogMediaFiles } = usage;
+function BlogBreakdown({ usage, onDeleteFiles, onDeletePost, busy }) {
+  const { blogs, files, storageBytes, storageFiles, blogMediaBytes, blogMediaFiles } = usage;
+  const [open, setOpen] = useState(() => new Set());
+  const toggle = (id) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const filesOf = (id) => (files ?? []).filter((f) => f.refs.some((r) => r.kind === "blog" && r.id === id));
   const largest = Math.max(1, ...blogs.map((b) => b.totalBytes));
   const unlinkedBytes = Math.max(0, storageBytes - blogMediaBytes);
   const unlinkedFiles = Math.max(0, storageFiles - blogMediaFiles);
@@ -116,7 +144,7 @@ function BlogBreakdown({ usage }) {
         </p>
       ) : (
         <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-[600px] text-sm">
             <thead>
               <tr className="text-left text-xs" style={{ color: "var(--text-muted)" }}>
                 <th scope="col" className="px-2 pb-2 font-semibold">Post</th>
@@ -124,13 +152,32 @@ function BlogBreakdown({ usage }) {
                 <th scope="col" className="px-2 pb-2 text-right font-semibold">Media</th>
                 <th scope="col" className="px-2 pb-2 text-right font-semibold">Text</th>
                 <th scope="col" className="px-2 pb-2 text-right font-semibold">Total</th>
+                <th scope="col" className="px-2 pb-2">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {blogs.map((b) => (
-                <tr key={b.id} className="border-t" style={{ borderColor: "var(--border)" }}>
+              {blogs.map((b) => {
+                const isOpen = open.has(b.id);
+                const own = isOpen ? filesOf(b.id) : [];
+                return (
+                <Fragment key={b.id}>
+                <tr className="border-t" style={{ borderColor: "var(--border)" }}>
                   <td className="max-w-0 px-2 py-2.5">
                     <div className="flex items-center gap-2">
+                      {files && (
+                        <button
+                          type="button"
+                          onClick={() => toggle(b.id)}
+                          aria-expanded={isOpen}
+                          aria-label={`${isOpen ? "Hide" : "Show"} files in ${b.title}`}
+                          className="shrink-0 rounded-full p-0.5 hover:opacity-70"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          <ChevronDown size={16} className={`transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true" />
+                        </button>
+                      )}
                       <Link
                         to={b.status === "published" ? `/blogs/${b.id}` : `/blogs/edit/${b.id}`}
                         className="truncate font-medium hover:underline"
@@ -155,8 +202,58 @@ function BlogBreakdown({ usage }) {
                   <td className="px-2 py-2.5 text-right tabular-nums" style={{ color: "var(--text-muted)" }}>{formatBytes(b.mediaBytes)}</td>
                   <td className="px-2 py-2.5 text-right tabular-nums" style={{ color: "var(--text-muted)" }}>{formatBytes(b.rowBytes)}</td>
                   <td className="px-2 py-2.5 text-right font-semibold tabular-nums" style={{ color: "var(--text)" }}>{formatBytes(b.totalBytes)}</td>
+                  <td className="px-2 py-2.5">
+                    <div className="flex justify-end gap-1">
+                      <Link
+                        to={`/blogs/edit/${b.id}`}
+                        className={ROW_BTN}
+                        style={{ background: "var(--bg-panel)", color: "var(--text)" }}
+                        aria-label={`Edit ${b.title}`}
+                        title="Edit post"
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => onDeletePost(b)}
+                        disabled={busy}
+                        className={ROW_BTN}
+                        style={{ background: "#fee2e2", color: "#b91c1c" }}
+                        aria-label={`Delete ${b.title}`}
+                        title="Delete post"
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              ))}
+                {isOpen && (
+                  <tr>
+                    <td colSpan={6} className="px-2 pb-3">
+                      <div className="rounded-xl p-3" style={{ background: "var(--bg-panel)" }}>
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                          <KindSummary files={own} />
+                          {own.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteFiles(own)}
+                              disabled={busy}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:opacity-80 disabled:opacity-50"
+                              style={{ background: "#fee2e2", color: "#b91c1c" }}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              Delete all {own.length}
+                            </button>
+                          )}
+                        </div>
+                        <FileList files={own} onDelete={onDeleteFiles} busy={busy} hideRef={{ kind: "blog", id: b.id }} />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -175,9 +272,11 @@ function BlogBreakdown({ usage }) {
 
 /** Admin-only Settings tab: storage quota and per-post usage, computed live each time it opens. */
 export default function Settings() {
-  const { data: usage, loading, error, setData } = useAsync(fetchStorageUsage, []);
+  const { data: usage, loading, error, setData } = useAsync(loadStorage, []);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
   // Not useAsync's reload(): that one swallows errors to keep stale data on
   // screen. Here the admin asked explicitly, so show whether it worked.
@@ -185,12 +284,37 @@ export default function Settings() {
     setRefreshing(true);
     setRefreshError(null);
     try {
-      setData(await fetchStorageUsage());
+      setData(await loadStorage());
     } catch (err) {
       setRefreshError(errorMessage(err));
     } finally {
       setRefreshing(false);
     }
+  };
+
+  /** Runs a delete, then re-measures so every number reflects it. */
+  const runAction = async (action) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
+
+  const onDeleteFiles = (files) => {
+    if (files.length === 0 || !window.confirm(deleteConfirmText(files))) return;
+    runAction(() => deleteStorageFiles(files));
+  };
+
+  const onDeletePost = (blog) => {
+    const detail = blog.files ? ` Its ${blog.files} ${blog.files === 1 ? "file" : "files"} are deleted too unless something else uses them.` : "";
+    if (!window.confirm(`Delete the post “${blog.title}”? This can't be undone.${detail}`)) return;
+    runAction(() => deleteBlog(blog.id));
   };
 
   return (
@@ -254,7 +378,19 @@ export default function Settings() {
                 detail="Includes Postgres system tables and indexes, as Supabase counts it."
               />
             </div>
-            <BlogBreakdown usage={usage} />
+            {actionError && (
+              <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                Couldn&apos;t delete: {actionError}
+              </p>
+            )}
+            <BlogBreakdown usage={usage} onDeleteFiles={onDeleteFiles} onDeletePost={onDeletePost} busy={busy} />
+            {usage.files ? (
+              <AllFiles files={usage.files} onDelete={onDeleteFiles} busy={busy} />
+            ) : (
+              <p className="rounded-xl px-4 py-3 text-xs" style={{ background: "var(--bg-panel)", color: "var(--text-muted)" }}>
+                File breakdown unavailable: {usage.filesError}. Apply the admin_storage_files migration to enable it.
+              </p>
+            )}
             <BucketList buckets={usage.buckets} total={usage.storageBytes} />
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               Limits are the Supabase Free plan quotas. Nothing here is saved; every number is recomputed from storage
