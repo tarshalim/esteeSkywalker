@@ -20,6 +20,7 @@
 // ignores it — no code path has to remember to clear it.
 
 import { ELEMENT_KIND } from "./canvasElements";
+import { roundPublicCoord } from "./geo";
 
 const SRC_FIELDS = ["src", "url", "mediaSrc", "imageSrc"];
 
@@ -72,8 +73,9 @@ export function metaFromExtraction(extracted, mediaType) {
   const located = lat != null && lng != null;
   return {
     mediaType,
-    lat: located ? lat : null,
-    lng: located ? lng : null,
+    // Saved in the post, which is public: to ~1 km, never the exact spot.
+    lat: located ? roundPublicCoord(lat) : null,
+    lng: located ? roundPublicCoord(lng) : null,
     locationSource: located ? "exif" : null,
     locationTitle: "",
     dateTaken: extracted?.dateTaken ?? null,
@@ -150,8 +152,11 @@ export function editMediaMeta(meta, media, form) {
   if (form.timeTaken && !form.dateTaken) return { error: "Add the date the time belongs to" };
 
   const base = meta ?? metaFromExtraction(null, media.mediaType);
+  // Stored (and compared) to ~1 km: re-typing a stored spot more precisely isn't a move.
+  const newLat = roundPublicCoord(lat.value);
+  const newLng = roundPublicCoord(lng.value);
   const sameCoord = (a, b) => (a == null ? b == null : b != null && Math.abs(a - b) < 1e-7);
-  const coordsChanged = !sameCoord(lat.value, base.lat) || !sameCoord(lng.value, base.lng);
+  const coordsChanged = !sameCoord(newLat, base.lat) || !sameCoord(newLng, base.lng);
   const dateTaken = form.dateTaken || null;
   const timeTaken = dateTaken ? form.timeTaken || null : null;
   const dateChanged = dateTaken !== base.dateTaken || timeTaken !== base.timeTaken;
@@ -161,9 +166,10 @@ export function editMediaMeta(meta, media, form) {
       ...base,
       src: media.src,
       mediaType: base.mediaType ?? media.mediaType,
-      lat: lat.value,
-      lng: lng.value,
-      locationSource: !coordsChanged ? base.locationSource : lat.value == null ? null : "manual",
+      // Public with the post: stored to ~1 km (geo.roundPublicCoord).
+      lat: newLat,
+      lng: newLng,
+      locationSource: !coordsChanged ? base.locationSource : newLat == null ? null : "manual",
       locationTitle: (form.locationTitle ?? "").trim(),
       dateTaken,
       timeTaken,

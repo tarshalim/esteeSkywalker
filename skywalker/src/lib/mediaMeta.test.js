@@ -38,8 +38,8 @@ describe("metaFromExtraction", () => {
   it("keeps GPS, date and camera, marking the location as read from the file", () => {
     expect(metaFromExtraction(EXTRACTED, "image")).toEqual({
       mediaType: "image",
-      lat: 35.0116,
-      lng: 135.7681,
+      lat: 35.01,
+      lng: 135.77,
       locationSource: "exif",
       locationTitle: "",
       dateTaken: "2023-06-12",
@@ -70,7 +70,7 @@ describe("withMediaMeta / readMediaMeta", () => {
 
   it("wraps function patches and leaves unrelated patches alone", () => {
     const fn = withMediaMeta(() => ({ imageSrc: "https://cdn/x.jpg" }), metas);
-    expect(fn({}).mediaMeta.lat).toBe(35.0116);
+    expect(fn({}).mediaMeta.lat).toBe(35.01);
     expect(withMediaMeta({ collage: {} }, metas)).toEqual({ collage: {} });
     const same = { src: "y" };
     expect(withMediaMeta(same, new Map())).toBe(same);
@@ -78,7 +78,7 @@ describe("withMediaMeta / readMediaMeta", () => {
 
   it("only reads metadata that describes the media shown now", () => {
     const el = createImageElement({ src: "https://cdn/x.jpg", mediaMeta: { ...meta, src: "https://cdn/x.jpg" } });
-    expect(readMediaMeta(el)).toMatchObject({ lat: 35.0116 });
+    expect(readMediaMeta(el)).toMatchObject({ lat: 35.01 });
     expect(readMediaMeta({ ...el, src: "https://cdn/other.jpg" })).toBeNull();
     expect(readMediaMeta({ ...el, src: "" })).toBeNull();
   });
@@ -87,7 +87,7 @@ describe("withMediaMeta / readMediaMeta", () => {
     const photo = createImageElement({ src: "https://cdn/x.jpg", mediaMeta: { ...meta, src: "https://cdn/x.jpg" } });
     const polaroid = createPolaroidElement();
     const patch = dockPatch(polaroid, dockPayload(photo));
-    expect(readMediaMeta({ ...polaroid, ...patch })).toMatchObject({ lat: 35.0116 });
+    expect(readMediaMeta({ ...polaroid, ...patch })).toMatchObject({ lat: 35.01 });
     // Stale metadata (for an earlier photo) is left behind.
     const stale = { ...photo, mediaMeta: { ...meta, src: "https://cdn/old.jpg" } };
     expect(dockPatch(polaroid, dockPayload(stale)).mediaMeta).toBeUndefined();
@@ -123,7 +123,7 @@ describe("editMediaMeta", () => {
 
   it("marks moved coordinates and a changed date as manual", () => {
     const { meta: next } = editMediaMeta(meta, media, form({ lat: "34.9671", lng: "135.7727", timeTaken: "09:00" }));
-    expect(next).toMatchObject({ lat: 34.9671, lng: 135.7727, locationSource: "manual", timeTaken: "09:00", dateSource: "manual" });
+    expect(next).toMatchObject({ lat: 34.97, lng: 135.77, locationSource: "manual", timeTaken: "09:00", dateSource: "manual" });
     expect(coordinateStatus(next)).toBe("manual");
   });
 

@@ -27,7 +27,22 @@ export function dateFromExif(exif) {
   const raw = exif?.DateTimeOriginal ?? exif?.CreateDate ?? exif?.DateTimeDigitized;
   if (!(raw instanceof Date) || Number.isNaN(raw.getTime())) return null;
   const date = `${raw.getFullYear()}-${pad(raw.getMonth() + 1)}-${pad(raw.getDate())}`;
-  return DATE_RE.test(date) && raw.getFullYear() > 1900 ? { date, sortKey: raw.getTime() } : null;
+  // `time` (HH:MM) is only used locally to spot photos already on the site; never published.
+  const time = `${pad(raw.getHours())}:${pad(raw.getMinutes())}`;
+  return DATE_RE.test(date) && raw.getFullYear() > 1900 ? { date, time, sortKey: raw.getTime() } : null;
+}
+
+/**
+ * Pixel size as displayed (EXIF orientation applied), as the site measures
+ * uploads; null when the EXIF doesn't say.
+ */
+export function displaySizeFromExif(exif) {
+  const w = exif?.ExifImageWidth ?? exif?.PixelXDimension ?? exif?.ImageWidth;
+  const h = exif?.ExifImageHeight ?? exif?.PixelYDimension ?? exif?.ImageHeight;
+  if (!(w > 0) || !(h > 0)) return null;
+  // Orientations 5–8 turn the picture a quarter turn.
+  const turned = Number(exif?.Orientation) >= 5 && Number(exif?.Orientation) <= 8;
+  return turned ? { width: h, height: w } : { width: w, height: h };
 }
 
 export const positionFromExif = (exif) => validPosition(exif?.latitude, exif?.longitude);
@@ -96,12 +111,13 @@ export async function readTakeoutSidecar(filePath, dirListing = null) {
 
 /**
  * Position and date for a photo file, EXIF first, Takeout for the gaps.
- * @returns {Promise<{ position: ?{lat,lng}, date: ?{date,sortKey}, sources: string[] }>}
+ * @returns {Promise<{ position: ?{lat,lng}, date: ?{date,time?,sortKey}, size: ?{width,height}, sources: string[] }>}
  */
 export async function readPhotoFacts(filePath, dirListing = null) {
   let exif = null;
   try {
-    exif = await exifr.parse(filePath, { gps: true, tiff: true, exif: true, xmp: false, icc: false, iptc: false });
+    // translateValues off: Orientation as its number (1–8), not a description.
+    exif = await exifr.parse(filePath, { gps: true, tiff: true, exif: true, xmp: false, icc: false, iptc: false, translateValues: false });
   } catch {
     // No EXIF at all (screenshots, stripped files): Takeout may still know.
   }
@@ -124,5 +140,5 @@ export async function readPhotoFacts(filePath, dirListing = null) {
       }
     }
   }
-  return { position, date, sources };
+  return { position, date, size: displaySizeFromExif(exif), sources };
 }

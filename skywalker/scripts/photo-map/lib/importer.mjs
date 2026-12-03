@@ -3,7 +3,8 @@
 //
 //   1. allowlist: unlisted files are counted, never opened;
 //   2. format: photos only (videos and others are reported);
-//   3. position + date: EXIF, else the Google Takeout sidecar;
+//   3. position + date: EXIF, else the Google Takeout sidecar; photos
+//      already on the site (same minute and pixel size) are skipped;
 //   4. privacy: hidden zones on the true position, round to 2 dp, zones
 //      again on the rounded one (lib/privacy);
 //   5. place name: offline GeoNames, from the rounded position;
@@ -20,6 +21,7 @@ import { allowlistMatcher } from "./allowlist.mjs";
 import { GEONAMES_CREDIT, placeNameFor } from "./geonames.mjs";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, writePublishedImages } from "./images.mjs";
 import { hasTakeoutSidecar, readPhotoFacts } from "./metadata.mjs";
+import { photoFingerprint } from "./siteIndex.mjs";
 import { publicPosition } from "./privacy.mjs";
 
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i;
@@ -43,7 +45,7 @@ export async function listSourceFiles(dir) {
 const emptyReport = () => ({
   published: 0,
   reused: 0,
-  skipped: { notAllowlisted: 0, noGps: [], noDate: [], hiddenZone: [], unsupported: [], unreadable: [] },
+  skipped: { notAllowlisted: 0, noGps: [], noDate: [], onSite: [], hiddenZone: [], unsupported: [], unreadable: [] },
   places: [],
 });
 
@@ -53,12 +55,14 @@ const emptyReport = () => ({
  * @param {string[]} options.allowEntries
  * @param {Map} options.geoIndex - geonames buildIndex output
  * @param {{ ids: Record<string, {id:string,size:number,mtimeMs:number}> }} options.manifest
+ * @param {?Set<string>} [options.siteFingerprints] - photos already on the site
+ *   (lib/siteIndex); matching files are skipped as "already on the site"
  * @param {boolean} [options.dryRun] - read and report only; write nothing
  * @param {boolean} [options.force] - re-encode even unchanged photos
  * @param {(msg: string) => void} [options.log]
  * @returns {Promise<{ report: object, manifest: object, collection: object }>}
  */
-export async function runImport({ config, allowEntries, geoIndex, manifest, dryRun = false, force = false, log = () => {} }) {
+export async function runImport({ config, allowEntries, geoIndex, manifest, siteFingerprints = null, dryRun = false, force = false, log = () => {} }) {
   const report = emptyReport();
   const isAllowed = allowlistMatcher(allowEntries);
   // First matching rule wins, for "where it came from" and "which post".
@@ -109,6 +113,12 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, dryR
       }
       if (!facts.date) {
         report.skipped.noDate.push(rel);
+        continue;
+      }
+      // Already in a post or the gallery: /globe shows the site's copy.
+      const fp = siteFingerprints && photoFingerprint({ date: facts.date.date, time: facts.date.time, ...facts.size });
+      if (fp && siteFingerprints.has(fp)) {
+        report.skipped.onSite.push(rel);
         continue;
       }
       const where = publicPosition(facts.position, config.hiddenZones);
@@ -197,6 +207,8 @@ export function formatReport(report, { dryRun = false } = {}) {
     ...s.noGps.map((f) => `  ${f}`),
     `Skipped, no date: ${s.noDate.length}`,
     ...s.noDate.map((f) => `  ${f}`),
+    `Skipped, already on the site (in a post or the gallery): ${s.onSite.length}`,
+    ...s.onSite.map((f) => `  ${f}`),
     `Skipped, inside a hidden zone: ${s.hiddenZone.length}`,
     ...s.hiddenZone.map((h) => `  ${h.file} (${h.zone})`),
     `Skipped, unsupported: ${s.unsupported.length}`,

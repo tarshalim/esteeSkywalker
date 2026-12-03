@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { boundsCenter, groupByDate, groupPlaces, parsePhotoCollection, photoBounds, photoSourceData } from "../../lib/photoMap";
+import { mergePhotoSets } from "../../lib/sitePhotos";
 
 const DATA_URL = "/photo-map/photos.geojson";
+const NO_PHOTOS = [];
 
 async function loadCollection() {
   const res = await fetch(DATA_URL);
@@ -25,10 +27,15 @@ async function loadCollection() {
  * day and photo are selected, whether the heatmap shows, the places, and
  * the place the sheet is filtered to (`gridDates` / `gridByDate`).
  *
- * `status`: "off" (not enabled) | "loading" | "ready" | "empty" | "error".
- * `sample`: true when showing the dev sample instead of published photos.
+ * One dataset: the photos published by the import script plus `sitePhotos`
+ * (gallery uploads and photos in published posts, lib/sitePhotos). Site
+ * photos show at once; imported ones join when their file has loaded.
+ *
+ * `status`: "off" (not enabled) | "loading" | "ready" | "empty" | "error"
+ * ("error" only when the import file failed and there's nothing else to show).
+ * `sample`: true when the imported part is the dev sample.
  */
-export function usePhotoMap(enabled) {
+export function usePhotoMap(enabled, sitePhotos = NO_PHOTOS) {
   const [state, setState] = useState({ status: enabled ? "loading" : "off", photos: [], sample: false, error: null });
   const [selectedPhotoId, setSelectedPhotoId] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -59,7 +66,17 @@ export function usePhotoMap(enabled) {
     };
   }, [enabled, attempt]);
 
-  const { photos } = state;
+  // Imported + site photos, newest day first.
+  const site = enabled ? sitePhotos : NO_PHOTOS;
+  const photos = useMemo(() => mergePhotoSets(state.photos, site), [state.photos, site]);
+  const status =
+    state.status === "off"
+      ? "off"
+      : photos.length
+        ? "ready"
+        : state.status === "ready"
+          ? "empty"
+          : state.status;
   const sourceData = useMemo(() => photoSourceData(photos), [photos]);
   const { byDate, dates } = useMemo(() => groupByDate(photos), [photos]);
   const photosById = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
@@ -128,6 +145,9 @@ export function usePhotoMap(enabled) {
   return useMemo(
     () => ({
       ...state,
+      // The merged set and its status, not just the imported part.
+      photos,
+      status,
       sourceData,
       byDate,
       dates,
@@ -156,6 +176,8 @@ export function usePhotoMap(enabled) {
       focusPlace,
       clearPlace,
       state,
+      photos,
+      status,
       sourceData,
       byDate,
       dates,

@@ -27,6 +27,7 @@ import { buildStoryPins, isShownByStop, materializePin, pinsNear } from "../../l
 import { useDataChanges } from "../../lib/liveSync";
 import { isPointInView, clusterPhotosByLocation, hasCoords } from "../../lib/geo";
 import { postForPhoto } from "../../lib/photoMap";
+import { sitePhotoPoints } from "../../lib/sitePhotos";
 import { useAuth } from "../../lib/auth";
 import { useGlobeSession } from "../../lib/globeSession";
 import { useGlobePrefs } from "../../lib/globePrefs";
@@ -740,8 +741,15 @@ export default function GlobeExplorer({
     setFlyTarget({ lat: here.lat * 0.5, lng: here.lng, altitude: WHOLE_GLOBE_ALTITUDE, fitGlobe: true });
   }, [session]);
 
-  // Photo map (/globe only): heatmap of imported photos, day dots, photo pin.
-  const photoMap = usePhotoMap(variant === "standalone");
+  // Photo map (/globe only): heatmap, day dots and photo pin.
+  // One dataset: imported photos plus the site's own (gallery uploads and
+  // photos in published posts, placed at their post/trip when they have no
+  // GPS of their own).
+  const sitePhotos = useMemo(
+    () => (variant === "standalone" ? sitePhotoPoints({ galleryItems, blogs, pins: customPins, trips }) : []),
+    [variant, galleryItems, blogs, customPins, trips]
+  );
+  const photoMap = usePhotoMap(variant === "standalone", sitePhotos);
   const hasPhotoMap = photoMap.status === "ready";
   const handleRecenter = useCallback(() => {
     const target = photoMap.recenterTarget();

@@ -1,4 +1,4 @@
-// Photo map layers (/globe): a heatmap of every imported photo, the
+// Photo map layers (/globe): a heatmap of every photo (imported and the site's own), the
 // selected day's photos as dots, and a round photo pin on the selected
 // photo. One GeoJSON source feeds the heatmap and the dots.
 
