@@ -9,14 +9,16 @@ import { collectMedia, realCover } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
 import { getPins } from "../../lib/pinStore";
 import { getPhotos } from "../../lib/photoStore";
-import { allCompanions, groupTripsByRegion, routeLabel, sortStops, tripRegions } from "../../lib/hierarchy";
+import { allCompanions, routeLabel, sortStops } from "../../lib/hierarchy";
 import { useDataChanges } from "../../lib/liveSync";
 import { useAuth } from "../../lib/auth";
 import { useAsync } from "../../hooks/useAsync";
-import { useCountriesGeoJson } from "../../hooks/useCountriesGeoJson";
-import { formatBlogDate, formatDateRange } from "../../lib/dateFilters";
-import { continentForCountryCode } from "../../lib/geo";
-import { COUNTRY_TO_CONTINENT, countryCodeToFlagEmoji } from "../../lib/countries";
+import { useBlogPlaces } from "../../hooks/useBlogPlaces";
+import { usePlaceFilter } from "../../hooks/usePlaceFilter";
+import { dateYear, formatBlogDate, formatDateRange } from "../../lib/dateFilters";
+import { makePlace, uniquePlaces } from "../../lib/blogPlaces";
+import { countryCodeToFlagEmoji } from "../../lib/countries";
+import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
 import { findArt } from "../../data/scrapbookArt";
 import { errorMessage } from "../../lib/errors";
 import { newBlogInTripPath, ticketCode, tripPath } from "../../lib/tripPass";
@@ -33,6 +35,17 @@ const SLIP_WIDTH = [0, 64, 48, 36];
 const TAB_ART = ["travel3-09", "travel3-04", "travel3-02"].map(findArt);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Every calendar year a trip spans (start through end). */
+const tripYears = (trip) => {
+  const start = dateYear(trip.startDate);
+  const end = dateYear(trip.endDate);
+  if (!Number.isFinite(start)) return [];
+  const years = [];
+  for (let y = start; y <= (Number.isFinite(end) && end >= start ? end : start); y += 1) years.push(y);
+  return years;
+};
+const tripStart = (trip) => trip.startDate;
 
 const postTime = (b) => new Date(b.postDate ?? b.startDate ?? b.date ?? 0).getTime();
 
@@ -81,9 +94,6 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
   // The trip whose edit dialog is open. Its stops aren't editable here — only on the 3D globe.
   const [editing, setEditing] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
-  // Continent -> country filter: { continent, country } keys from groupTripsByRegion, null = all.
-  const [region, setRegion] = useState({ continent: null, country: null });
-  const countryFeatures = useCountriesGeoJson();
 
   useDataChanges(["trips", "trip_companions", "trip_stops", "locations"], () => {
     reloadTrips();
@@ -121,32 +131,32 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
     [pinTitles, postsByTrip]
   );
 
-  // Where each trip went: its stops' countries, else its posts' and its pin's.
-  const regionGroups = useMemo(() => {
-    const regionsOf = (trip) => {
-      const pin = pinsById.get(trip.locationId);
-      const fallback = (postsByTrip.get(trip.id) ?? []).map((b) => ({
-        continent: b.continent,
-        country: b.countryName,
-        countryCode: b.countryCode,
-      }));
-      if (pin?.countryCode) {
-        fallback.push({
-          continent: continentForCountryCode(pin.countryCode, countryFeatures, COUNTRY_TO_CONTINENT),
-          country: pin.countryName || pin.countryCode,
-          countryCode: pin.countryCode,
-        });
+  // Where each trip went, in the same Continent -> Country -> City terms as
+  // "My Blogs": its stops, else its posts' places and its home pin's.
+  const publishedBlogs = useMemo(() => blogs.filter((b) => b.status === "published"), [blogs]);
+  const { placesById, countryFeatures } = useBlogPlaces(publishedBlogs, trips);
+  const tripPlaces = useMemo(() => {
+    const map = new Map();
+    for (const trip of trips) {
+      const stops = sortStops(trip.stops ?? []).filter((s) => s.countryCode || s.country || s.continent);
+      let candidates = stops.map((s) =>
+        makePlace({ continent: s.continent, countryCode: s.countryCode, country: s.country, city: s.locationName }, countryFeatures)
+      );
+      if (candidates.length === 0) {
+        candidates = (postsByTrip.get(trip.id) ?? []).flatMap((b) => placesById.get(b.id) ?? []);
+        const pin = pinsById.get(trip.locationId);
+        if (pin?.countryCode) {
+          candidates.push(makePlace({ countryCode: pin.countryCode, country: pin.countryName, city: pin.city }, countryFeatures));
+        }
       }
-      return tripRegions(trip, fallback);
-    };
-    return groupTripsByRegion(trips, regionsOf);
-  }, [trips, pinsById, postsByTrip, countryFeatures]);
-
-  // A pick that no longer exists (trip deleted/edited) falls back to "all".
-  const activeContinent = regionGroups.find((g) => g.continent === region.continent) ?? null;
-  const activeCountry = activeContinent?.countries.find((c) => (c.countryCode || c.country) === region.country) ?? null;
-  const visibleTrips = activeCountry?.trips ?? activeContinent?.trips ?? trips;
-  const showRegionFilter = regionGroups.length > 1 || regionGroups.some((g) => g.countries.length > 1);
+      map.set(trip.id, uniquePlaces(candidates));
+    }
+    return map;
+  }, [trips, postsByTrip, placesById, pinsById, countryFeatures]);
+  const placesOf = useCallback((trip) => tripPlaces.get(trip.id) ?? [], [tripPlaces]);
+  // Its own instance: filtering trips never touches the "My Blogs" filter below.
+  const filter = usePlaceFilter(trips, { placesOf, yearsOf: tripYears, timeOf: tripStart });
+  const visibleTrips = filter.filtered;
 
   const handleSave = useCallback(
     async (draft) => {
@@ -197,42 +207,23 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
         </p>
       </header>
 
-      {showRegionFilter && (
-        <nav className="trip-regions" aria-label="Browse trips by continent and country">
-          <div className="trip-regions-row" role="group" aria-label="Continent">
-            <RegionChip active={!activeContinent} count={trips.length} onClick={() => setRegion({ continent: null, country: null })}>
-              All
-            </RegionChip>
-            {regionGroups.map((g) => (
-              <RegionChip
-                key={g.continent || "unknown"}
-                active={activeContinent === g}
-                count={g.trips.length}
-                onClick={() => setRegion({ continent: g.continent, country: null })}
-              >
-                {g.continent || "Somewhere"}
-              </RegionChip>
-            ))}
-          </div>
-          {activeContinent && activeContinent.countries.length > 0 && (
-            <div className="trip-regions-row trip-regions-row--countries" role="group" aria-label={`Countries in ${activeContinent.continent || "this group"}`}>
-              <RegionChip active={!activeCountry} count={activeContinent.trips.length} onClick={() => setRegion((r) => ({ ...r, country: null }))}>
-                All of {activeContinent.continent || "these"}
-              </RegionChip>
-              {activeContinent.countries.map((c) => (
-                <RegionChip
-                  key={c.countryCode || c.country}
-                  active={activeCountry === c}
-                  count={c.trips.length}
-                  onClick={() => setRegion((r) => ({ ...r, country: c.countryCode || c.country }))}
-                >
-                  {c.countryCode && <span aria-hidden="true">{countryCodeToFlagEmoji(c.countryCode)} </span>}
-                  {c.country}
-                </RegionChip>
-              ))}
-            </div>
-          )}
-        </nav>
+      {trips.length > 1 && (
+        <PlaceFilterBar
+          filter={filter}
+          label="Filter trips"
+          noun={["trip", "trips"]}
+          resultCount={visibleTrips.length}
+          className="trip-stories-filters"
+        />
+      )}
+
+      {trips.length > 0 && visibleTrips.length === 0 && (
+        <p className="trip-stories-empty">
+          No trips here yet{filter.placeActive ? ` for ${filter.crumbs.at(-1)}` : ""}.{" "}
+          <button type="button" className="trip-stories-empty-reset" onClick={filter.clearFilters}>
+            Clear filters
+          </button>
+        </p>
       )}
 
       <div className="trip-stories-grid">
@@ -264,15 +255,6 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
         )}
       </AnimatePresence>
     </section>
-  );
-}
-
-function RegionChip({ active, count, onClick, children }) {
-  return (
-    <button type="button" className={`trip-region-chip${active ? " is-active" : ""}`} aria-pressed={active} onClick={onClick}>
-      <span>{children}</span>
-      <span className="trip-region-chip-count">{count}</span>
-    </button>
   );
 }
 

@@ -16,6 +16,7 @@ import PinQuickCard from "../PinQuickCard/PinQuickCard";
 import AttachStoriesDialog from "../PinQuickCard/AttachStoriesDialog";
 import TripDialog from "../TripPicker/TripDialog";
 import AddStopPopover from "../AddStopPopover/AddStopPopover";
+import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
 import { getPhotos } from "../../lib/photoStore";
 import { collectMedia } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
@@ -33,6 +34,10 @@ import { usePageSearch, useSearch } from "../../lib/search";
 import { matchesQuery } from "../../lib/textMatch";
 import { useGlobeSearch } from "../../hooks/useGlobeSearch";
 import { useLatestOnly } from "../../hooks/useLatestOnly";
+import { useBlogPlaces } from "../../hooks/useBlogPlaces";
+import { usePlaceFilter } from "../../hooks/usePlaceFilter";
+import { makePlace, uniquePlaces } from "../../lib/blogPlaces";
+import { dateYear } from "../../lib/dateFilters";
 import { useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../lib/errors";
 import { ACCOUNT_PATH, returnPathOf } from "../../lib/routes";
@@ -46,6 +51,21 @@ const ZOOMED_IN_ALTITUDE = 1.3;
 // On phones the quick card is a bottom sheet; aim the camera this many degrees
 // south of a picked pin so the pin sits above the sheet instead of under it.
 const SHEET_LAT_OFFSET_DEG = 3;
+
+/** Every calendar year from `start` through `end` (yyyy-mm-dd; `end` optional). */
+function yearsBetween(start, end) {
+  const from = dateYear(start);
+  if (!Number.isFinite(from)) return [];
+  const to = dateYear(end);
+  const years = [];
+  for (let y = from; y <= (Number.isFinite(to) && to >= from ? to : from); y += 1) years.push(y);
+  return years;
+}
+const postYears = (b) => [dateYear(b.postDate ?? b.date)].filter(Number.isFinite);
+const photoYears = (p) => [dateYear(p.timestamp)].filter(Number.isFinite);
+const tripYears = (t) => yearsBetween(t.startDate, t.endDate);
+/** Years a globe pin covers: its posts', trips' and photos'. */
+const pinYears = (pin) => [...new Set([...pin.posts.flatMap(postYears), ...pin.trips.flatMap(tripYears), ...pin.photos.flatMap(photoYears)])];
 
 const reportLoadError = (what) => (err) => console.error(`Failed to load ${what}`, err);
 
@@ -246,17 +266,53 @@ export default function GlobeExplorer({
   );
   const pinTitles = useMemo(() => new Map(customPins.map((p) => [p.id, p.title])), [customPins]);
 
+  // The shared Continent -> Country -> City (+ year) filter, as on the
+  // homepage's "My Blogs" / "My Trips" — its own instance, so it never
+  // touches theirs. It narrows pins, trip routes, post markers and photos.
+  const { placesById, countryFeatures } = useBlogPlaces(blogs, trips);
+  const photoPlace = useCallback(
+    (p) => makePlace({ continent: p.continent, countryCode: p.countryCode, country: p.countryName, city: p.locationName }, countryFeatures),
+    [countryFeatures]
+  );
+  const tripPlaces = useCallback(
+    (trip) =>
+      uniquePlaces(
+        (trip.stops ?? []).map((s) =>
+          makePlace({ continent: s.continent, countryCode: s.countryCode, country: s.country, city: s.locationName }, countryFeatures)
+        )
+      ),
+    [countryFeatures]
+  );
+  // A pin is in every place it, its trips' stops, its posts and its photos are in.
+  const pinPlaces = useCallback(
+    (pin) =>
+      uniquePlaces([
+        pin.countryCode ? makePlace({ countryCode: pin.countryCode, country: pin.countryName, city: pin.city }, countryFeatures) : null,
+        ...pin.trips.flatMap(tripPlaces),
+        ...pin.posts.flatMap((b) => placesById.get(b.id) ?? []),
+        ...pin.photos.map(photoPlace),
+      ]),
+    [countryFeatures, tripPlaces, placesById, photoPlace]
+  );
+  const placeFilter = usePlaceFilter(storyPins, { placesOf: pinPlaces, yearsOf: pinYears });
+  const { matches: matchesPlace, hasActiveFilters: placeFilterActive } = placeFilter;
+
   // The navbar search drives this globe, hiding pins that don't match.
   const { query: navQuery, setQuery: setNavQuery } = useSearch();
   const pinQuery = useDeferredValue(searchActive ? navQuery.trim() : "");
   const visiblePhotos = useMemo(
-    () => (pinQuery ? photos.filter((p) => matchesQuery(pinQuery, p.locationName, p.countryName, p.continent)) : photos),
-    [photos, pinQuery]
+    () =>
+      photos.filter(
+        (p) =>
+          (!placeFilterActive || matchesPlace([photoPlace(p)], photoYears(p))) &&
+          (!pinQuery || matchesQuery(pinQuery, p.locationName, p.countryName, p.continent))
+      ),
+    [photos, pinQuery, placeFilterActive, matchesPlace, photoPlace]
   );
   const visibleCustomPins = useMemo(
     () =>
       pinQuery
-        ? storyPins.filter((p) =>
+        ? placeFilter.filtered.filter((p) =>
             matchesQuery(
               pinQuery,
               p.title,
@@ -267,22 +323,30 @@ export default function GlobeExplorer({
               p.photos.map((ph) => [ph.caption, ph.tags])
             )
           )
-        : storyPins,
-    [storyPins, pinQuery]
+        : placeFilter.filtered,
+    [placeFilter.filtered, pinQuery]
   );
-  // Trips at the visible pins: each placed stop is a pin, multi-stop routes get arcs.
+  // Trips at the visible pins: each placed stop is a pin, multi-stop routes get
+  // arcs. With a place filter on, only the routes that go there.
   const visibleJourneys = useMemo(
-    () => visibleCustomPins.flatMap((pin) => pin.trips.filter((t) => t.stops?.length > 0).map((trip) => ({ trip, pinId: pin.id }))),
-    [visibleCustomPins]
+    () =>
+      visibleCustomPins.flatMap((pin) =>
+        pin.trips
+          .filter((t) => t.stops?.length > 0 && (!placeFilterActive || matchesPlace(tripPlaces(t), tripYears(t))))
+          .map((trip) => ({ trip, pinId: pin.id }))
+      ),
+    [visibleCustomPins, placeFilterActive, matchesPlace, tripPlaces]
   );
   // A location whose trip already stops on that spot is drawn by the stop pin.
   const globeLocationPins = useMemo(() => visibleCustomPins.filter((p) => !isShownByStop(p)), [visibleCustomPins]);
   const visibleBlogs = useMemo(
     () =>
-      pinQuery
-        ? mappableBlogs.filter((b) => matchesQuery(pinQuery, b.title, b.location.name, b.countryName, b.city))
-        : mappableBlogs,
-    [mappableBlogs, pinQuery]
+      mappableBlogs.filter(
+        (b) =>
+          (!placeFilterActive || matchesPlace(placesById.get(b.id) ?? [], postYears(b))) &&
+          (!pinQuery || matchesQuery(pinQuery, b.title, b.location.name, b.countryName, b.city))
+      ),
+    [mappableBlogs, pinQuery, placeFilterActive, matchesPlace, placesById]
   );
 
   // Blog -> globe deep link: fly to the blog's coordinate on arrival.
@@ -871,12 +935,13 @@ export default function GlobeExplorer({
   // On phones the card is a bottom sheet; the dock (and the homepage's
   // "Back to stories" button) step aside for it in CSS, keyed on this class.
   const isCardOpen = Boolean(selectedStoryPin && !pendingPin);
+  const showPlaceFilter = placeFilter.options.continents.length > 0;
 
   return (
     <div
       className={`globe-explorer globe-explorer--${variant}${showGallery ? "" : " globe-explorer--no-gallery"}${
         isCardOpen ? " globe-explorer--card-open" : ""
-      }`}
+      }${showPlaceFilter ? " globe-explorer--has-place-filter" : ""}`}
     >
       {/* Phones: Places covers the map, so it's out of reach (inert) meanwhile. */}
       <div ref={stageRef} className="globe-explorer-stage" data-tour="globe" inert={(isPlacesOpen && !isDesktop) || undefined}>
@@ -889,6 +954,15 @@ export default function GlobeExplorer({
           onRecenter={hasPhotoMap ? handleRecenter : null}
         />
         <PhotoMapStatus status={photoMap.status} />
+        {showPlaceFilter && (
+          <PlaceFilterBar
+            filter={placeFilter}
+            label="Filter the globe"
+            noun={["place", "places"]}
+            resultCount={visibleCustomPins.length}
+            className="globe-place-filter place-filter--overlay"
+          />
+        )}
         <div className="globe-pin-dock" data-tour="pin-dock">
           <PinDropButton
             isPlacingPin={isPlacingPin}

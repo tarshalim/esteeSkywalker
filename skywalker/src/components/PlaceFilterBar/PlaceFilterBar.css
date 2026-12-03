@@ -1,0 +1,290 @@
+/* Shared Continent -> Country -> City filter (PlaceFilterBar / ContinentTabs).
+   The holder is the positioning box for the city panel: the panel lives here,
+   not in the row, because the row scrolls sideways and would clip it. */
+.place-filter {
+  position: relative;
+  min-width: 0;
+}
+
+.place-filter-tabs {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.3rem;
+  border-radius: 999px;
+}
+.place-filter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.place-filter-tab-group {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.place-filter-divider {
+  flex-shrink: 0;
+  width: 1px;
+  align-self: stretch;
+  margin: 0.35rem 0.25rem;
+  background: var(--border);
+}
+
+.place-filter-tab,
+.place-filter-chip,
+.place-filter-sort {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.place-filter-tab:hover {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.place-filter-tab.is-active {
+  background: var(--blue);
+  color: #ffffff;
+}
+.place-filter-tab:focus-visible,
+.place-filter-chip:focus-visible,
+.place-filter-sort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.place-filter-sort,
+.place-filter-select {
+  border: 1px solid var(--border);
+}
+.place-filter-sort:hover,
+.place-filter-select:hover {
+  border-color: var(--border-strong);
+}
+.place-filter-select.is-active {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.place-filter-select:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Compact <Select> pill sized to sit level with the 1px-bordered sort button. */
+.place-filter-select {
+  --ui-select-h: calc(0.78rem * 1.5 + 0.6rem + 2px);
+  --ui-select-px: 0.7rem;
+  flex-shrink: 0;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+.place-filter-select:not(.is-active) {
+  background: transparent;
+}
+
+/* Count on a continent pill / city option. */
+.place-filter-count {
+  min-width: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2rem;
+  text-align: center;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.place-filter-tab.is-active .place-filter-count {
+  background: rgb(255 255 255 / 0.25);
+}
+
+.place-filter-select--country {
+  max-width: 13rem;
+}
+
+.place-filter-city-btn.is-active {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.place-filter-city-label {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place-filter-city-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.4rem);
+  /* Under its button, but never past the bar's right edge. */
+  left: min(var(--panel-left, 0px), calc(100% - 16rem));
+  width: 16rem;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  padding: 0.4rem;
+  box-shadow: 0 12px 30px var(--shadow-color);
+}
+.place-filter-city-panel ul {
+  max-height: min(18rem, 50vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place-filter-city-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.place-filter-city-option:hover {
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+}
+.place-filter-city-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.place-filter-city-check {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0.3rem;
+  color: #ffffff;
+}
+.place-filter-city-option.is-checked .place-filter-city-check {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.place-filter-city-option input:focus-visible + .place-filter-city-check {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.place-filter-city-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-filter-city-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.2rem 0.1rem;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--border);
+}
+.place-filter-city-actions button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.place-filter-city-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.place-filter-city-actions .is-primary {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+/* Active filters: breadcrumb pills, a reset, and how many items match. */
+.place-filter-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0 0.3rem;
+}
+
+.place-filter-chip {
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--yellow);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.place-filter-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  color: var(--text);
+  box-shadow: 0 1px 3px var(--shadow-color);
+  cursor: pointer;
+}
+.place-filter-clear:hover {
+  background: var(--bg-elevated);
+}
+
+.place-filter-result-count {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Floating over imagery (the globe, the trail's sky): the count gets its own
+   frosted pill so it stays readable on any background. */
+.place-filter--overlay .place-filter-result-count {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  color: var(--text);
+  box-shadow: 0 1px 3px var(--shadow-color);
+}
+
+@media (max-width: 640px) {
+  .place-filter-tabs {
+    padding: 0.25rem;
+  }
+  .place-filter-city-panel {
+    left: 0;
+    width: 100%;
+  }
+  .place-filter-tab,
+  .place-filter-chip,
+  .place-filter-sort,
+  .place-filter-select {
+    min-height: 36px;
+  }
+}

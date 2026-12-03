@@ -73,6 +73,7 @@ export function locationOptions(blogs) {
 
 /**
  * @typedef {{
+ *   continent?: string,       // "" for any; matched by the caller against a post's places (lib/blogPlaces), not by matchesFilters
  *   country: string,          // ISO alpha-2 code, "" for any
  *   city: string,             // city name within `country`, "" for any
  *   trip: string,             // trip id within the place, "" for any
@@ -83,9 +84,10 @@ export function locationOptions(blogs) {
  */
 
 /** @type {BlogFilters} */
-export const EMPTY_FILTERS = { country: "", city: "", trip: "", companion: "", date: null, favoritesOnly: false };
+export const EMPTY_FILTERS = { continent: "", country: "", city: "", trip: "", companion: "", date: null, favoritesOnly: false };
 
-export const hasActiveFilters = (f) => Boolean(f.country || f.city || f.trip || f.companion || f.date || f.favoritesOnly);
+export const hasActiveFilters = (f) =>
+  Boolean(f.continent || f.country || f.city || f.trip || f.companion || f.date || f.favoritesOnly);
 
 const NO_TRIPS = new Map();
 
@@ -110,7 +112,13 @@ export function matchesFilters(blog, f, tripsById = NO_TRIPS) {
  * the title (place under a trip, companion, date, favorites) come back as `subtitle`.
  */
 export function filterHeading(f, countryName, tripTitle = "") {
-  const place = f.city ? [f.city, countryName].filter(Boolean).join(", ") : countryName ? `${countryName} Stories` : null;
+  const place = f.city
+    ? [f.city, countryName].filter(Boolean).join(", ")
+    : countryName
+      ? `${countryName} Stories`
+      : f.continent
+        ? `${f.continent} Stories`
+        : null;
   const date = dateFilterLabel(f.date);
   const companion = f.companion && `With ${f.companion}`;
   if (f.trip && tripTitle) {

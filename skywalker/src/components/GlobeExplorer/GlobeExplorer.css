@@ -84,6 +84,60 @@
   }
 }
 
+/* The shared place filter (PlaceFilterBar), floating top-centre between the
+   back / zoom-out column (top-left) and the "…" menu (top-right). The row
+   scrolls sideways when it's wider than that gap; the active-filters row and
+   city panel drop below it. Only the bar itself takes pointer events, so the
+   globe stays draggable around it. */
+.place-filter.globe-place-filter {
+  position: absolute;
+  top: 12px;
+  left: 72px;
+  right: 72px;
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.globe-place-filter > * {
+  max-width: 100%;
+  pointer-events: auto;
+}
+.globe-place-filter .place-filter-active {
+  justify-content: center;
+}
+.globe-place-filter .place-filter-result-count {
+  margin-left: 0;
+}
+
+/* The photo map's status toast also lives top-centre: drop it under the bar. */
+.globe-explorer--has-place-filter .photo-map-status {
+  top: 64px;
+}
+
+/* Phones: the corner buttons are the same 48px, but every pixel of row
+   counts, so the bar runs a little closer to them. */
+@media (max-width: 639.98px) {
+  .place-filter.globe-place-filter {
+    left: 66px;
+    right: 66px;
+  }
+}
+
+/* Tablets/desktop: the location card is a 24rem side card in the top-right.
+   Keep the bar clear of it, and step aside where that leaves too little room. */
+@media (min-width: 640px) {
+  .globe-explorer--card-open .place-filter.globe-place-filter {
+    right: calc(24rem + 2rem);
+  }
+}
+@media (min-width: 640px) and (max-width: 899.98px) {
+  .globe-explorer--card-open .place-filter.globe-place-filter {
+    visibility: hidden;
+  }
+}
+
 .globe-explorer-fallback {
   display: flex;
   align-items: center;
