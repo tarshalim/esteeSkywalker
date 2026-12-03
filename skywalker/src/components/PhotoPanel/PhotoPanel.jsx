@@ -16,7 +16,7 @@ const DESKTOP_QUERY = "(min-width: 1024px)";
  * /globe's photo panel: a bottom sheet on phones and tablets, a resizable
  * side panel on desktop. Two tabs:
  *
- * - Photo map: the imported photos by day under a centred date title. A
+ * - Photo map: every photo (imported and the site's) by day under a centred date title. A
  *   tap on the map scrolls here; scrolling to another day selects it on the
  *   map (`onDateSettled`); a tile opens the photo (`onPhotoClick`).
  * - Stories: the gallery of story and gallery photos in the current view

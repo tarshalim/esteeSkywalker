@@ -92,10 +92,21 @@ and import `describe`/`it`/`expect` from `vitest` explicitly. CI
 
 ## Photo map
 
-`/globe` shows a heatmap of your photos, a sheet of them by day, and a
-Places screen. Those photos come from a file you publish with
-`npm run photo-map`, not from the gallery. Until you publish one,
-`npm run dev` shows generated sample data (never included in a build).
+`/globe` is the one globe page (`/maps` redirects there; the homepage's
+globe section is the same component without the photo map). It shows a
+heatmap of your photos, a sheet of them by day, and a Places screen, from
+one dataset:
+
+- **The site's own photos**: gallery uploads and every photo in a published
+  post (cover, canvas, collage). One without GPS of its own sits at its
+  post's place, else its trip stop, trip or pin, and takes the post's date
+  ([src/lib/sitePhotos.js](src/lib/sitePhotos.js)).
+- **Photos you publish with `npm run photo-map`** (below). The import skips
+  any photo that's already in a post or the gallery (same capture minute
+  and pixel size), so each shows once.
+
+Until you publish any, `npm run dev` adds generated sample data (never
+included in a build).
 
 ### Adding your own photos
 
@@ -124,8 +135,11 @@ Places screen. Those photos come from a file you publish with
      must be at least 1 km (the import refuses smaller ones).
 3. **Dry run:** `npm run photo-map -- --dry-run`. It prints what would be
    published, grouped by place, and every photo it skipped with the reason:
-   not on the allowlist (counted, never opened), no GPS, no date, inside a
-   hidden zone, unsupported (videos), or unreadable. Nothing is written.
+   not on the allowlist (counted, never opened), no GPS, no date, already on
+   the site, inside a hidden zone, unsupported (videos), or unreadable.
+   Nothing is written. (The "already on the site" check reads your site's
+   public posts and gallery with the key in `.env`; `--no-site-check` skips
+   it.)
 4. **Publish:** `npm run photo-map`. The first run downloads GeoNames place
    names once (~2.5 MB, into `scripts/.cache/`); after that it works
    offline.

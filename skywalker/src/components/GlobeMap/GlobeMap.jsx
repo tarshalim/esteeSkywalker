@@ -91,7 +91,7 @@ function boundsOf(map) {
  * - `cooperativeGestures` (the homepage embed): ctrl/⌘ + scroll and two
  *   fingers move the map, so the page still scrolls past it.
  * - Journey arcs are drawn on the surface rather than lifted above it.
- * - `photoMap` (/globe, from usePhotoMap): heatmap of the imported photos,
+ * - `photoMap` (/globe, from usePhotoMap): heatmap of all photos (imported + site),
  *   the selected day's dots and a photo pin on the selected photo. A tap
  *   near a photo selects it. A fly target with `bounds` frames them;
  *   `keepZoom` moves without zooming.

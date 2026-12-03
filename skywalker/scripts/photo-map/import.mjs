@@ -6,6 +6,12 @@
 //
 //   --dry-run  read everything and print the report, write nothing
 //   --force    re-encode every photo, even ones unchanged since last run
+//   --no-site-check  don't skip photos already in a post or the gallery
+//
+// /globe shows these together with the site's own photos (posts, gallery);
+// a photo already on the site (same capture minute and pixel size) is
+// skipped here so it appears once. That check reads the site's public data
+// with the key in .env; times never leave this machine.
 //
 // Privacy: only allowlisted files; hidden zones (>= 1 km) checked on the
 // true position before rounding to 2 decimals; dates without times; images
@@ -20,16 +26,18 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, readAllowlist } from "./lib/config.mjs";
 import { loadGeoNames } from "./lib/geonames.mjs";
 import { formatReport, runImport } from "./lib/importer.mjs";
+import { loadSiteFingerprints } from "./lib/siteIndex.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CACHE_DIR = path.join(ROOT, "scripts/.cache");
 
 function parseArgs(argv) {
-  const args = { config: path.join(ROOT, "photo-map.config.json"), dryRun: false, force: false, help: false };
+  const args = { config: path.join(ROOT, "photo-map.config.json"), dryRun: false, force: false, help: false, siteCheck: true };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--config") args.config = path.resolve(argv[++i] ?? "");
     else if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--no-site-check") args.siteCheck = false;
     else if (a === "--force") args.force = true;
     else if (a === "--help" || a === "-h") args.help = true;
     else throw new Error(`Unknown option ${a}. Try --help.`);
@@ -40,7 +48,10 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log((await readFile(fileURLToPath(import.meta.url), "utf8")).split("\n").slice(1, 18).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    // The comment block at the top of this file.
+    const lines = (await readFile(fileURLToPath(import.meta.url), "utf8")).split(/\r?\n/).slice(1);
+    const header = lines.slice(0, lines.findIndex((l) => !l.startsWith("//")));
+    console.log(header.map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     return;
   }
 
@@ -62,11 +73,16 @@ async function main() {
     // First run: ids are created now.
   }
 
+  // Photos already in a post or the gallery are skipped (shown once on /globe).
+  const siteFingerprints = args.siteCheck ? await loadSiteFingerprints(ROOT, (m) => console.log(m)) : null;
+  if (siteFingerprints) console.log(`Photos already on the site: ${siteFingerprints.size} known (they'll be skipped).`);
+
   const { report, manifest: nextManifest } = await runImport({
     config,
     allowEntries,
     geoIndex,
     manifest,
+    siteFingerprints,
     dryRun: args.dryRun,
     force: args.force,
     log: (m) => console.log(m),
