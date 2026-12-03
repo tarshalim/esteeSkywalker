@@ -223,7 +223,9 @@ describe("runImport (end to end)", { timeout: 30_000 }, () => {
       expect(Math.round(lng * 100) / 100).toBe(lng);
       expect(f.properties.takenAt).toBe("2025-04-23");
       expect(f.properties.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(Object.keys(f.properties).sort()).toEqual(["id", "placeName", "takenAt"]);
+      expect(Object.keys(f.properties).sort()).toEqual(["id", "placeName", "source", "takenAt"]);
+      // Both test photos have a Takeout sidecar next to them.
+      expect(f.properties.source).toBe("Google Photos");
     }
     expect(collection.meta.credit).toMatch(/GeoNames/);
 
@@ -262,6 +264,25 @@ describe("runImport (end to end)", { timeout: 30_000 }, () => {
     const gone = `${first.manifest.ids["trip/gps.jpg"].id}.webp`;
     expect(await readdir(path.join(out, "img"))).not.toContain(gone);
     expect(await readdir(path.join(out, "thumb"))).not.toContain(gone);
+  });
+
+  it("labels sources and post links from the config's rules", async () => {
+    const config = configFor({
+      sources: [{ match: "trip/takeout.jpg", label: "NAS" }],
+      defaultSource: "Phone",
+      postLinks: [{ match: "trip/*", blogId: "johor-weekend" }],
+    });
+    const { collection, manifest } = await runImport({ config, allowEntries: ["trip/*"], geoIndex: index, manifest: { ids: {} } });
+    const byFile = Object.fromEntries(
+      Object.entries(manifest.ids).map(([file, { id }]) => [file, collection.features.find((f) => f.properties.id === id).properties])
+    );
+    expect(byFile["trip/takeout.jpg"]).toMatchObject({ source: "NAS", blogId: "johor-weekend" });
+    expect(byFile["trip/gps.jpg"]).toMatchObject({ source: "Google Photos", blogId: "johor-weekend" });
+  });
+
+  it("rejects malformed source and post rules", () => {
+    expect(() => configFor({ sources: [{ match: "x/**" }] })).toThrow(/sources/);
+    expect(() => configFor({ postLinks: [{ blogId: "y" }] })).toThrow(/postLinks/);
   });
 
   it("writes nothing on a dry run", async () => {

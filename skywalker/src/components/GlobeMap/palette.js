@@ -4,7 +4,8 @@
 
 export const MARKER_PALETTES = {
   light: {
-    visitedColor: "rgba(59, 130, 246, 0.28)",
+    // Light: a hint of blue, not a fill (the photo heatmap is the star).
+    visitedColor: "rgba(59, 130, 246, 0.12)",
     selectedColor: "rgba(250, 204, 21, 0.5)",
     gridColor: "rgba(255, 255, 255, 0.75)",
     // Photo spots: the dark grey dots of a phone photo map.
@@ -21,7 +22,7 @@ export const MARKER_PALETTES = {
     labelHalo: "rgba(255, 255, 255, 0.92)",
   },
   dark: {
-    visitedColor: "rgba(96, 165, 250, 0.32)",
+    visitedColor: "rgba(96, 165, 250, 0.18)",
     selectedColor: "rgba(250, 204, 21, 0.6)",
     gridColor: "rgba(186, 230, 253, 0.4)",
     photoDot: "#cbd5e1",

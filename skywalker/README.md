@@ -111,6 +111,14 @@ Places screen. Those photos come from a file you publish with
      `*` matches within a folder, `**` any folders (`"2025/japan/*.HEIC"`,
      `"best/**"`). Or list them one per line in a text file and set
      `allowlistFile`. **Nothing else is ever published.**
+   - `sources` (optional): what the viewer's Info shows as each photo's
+     source, by folder: `{ "match": "nas/**", "label": "NAS" }`. Photos
+     with a Google Takeout sidecar are "Google Photos" automatically; the
+     rest get `defaultSource`.
+   - `postLinks` (optional): tie photos to a post, so the viewer links to it:
+     `{ "match": "2025/japan/**", "blogId": "<post id>" }`. Without a rule, a
+     photo links to a published post whose dates include its day and whose
+     location is within 50 km.
    - `hiddenZones`: places never to show, such as home and work:
      `{ "name": "Home", "lat": …, "lng": …, "radiusKm": 1.5 }`. The radius
      must be at least 1 km (the import refuses smaller ones).

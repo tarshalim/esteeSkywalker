@@ -8,6 +8,7 @@ import {
   parsePhotoCollection,
   photoBounds,
   photoSourceData,
+  postForPhoto,
   UNNAMED_PLACE,
 } from "./photoMap";
 
@@ -37,6 +38,38 @@ describe("groupPlaces", () => {
   it("collects photos without a place name together and breaks ties A–Z", () => {
     const places = groupPlaces([p("1", "", 0, 0), p("2", "Beijing", 39.9, 116.4), p("3", "Anyang", 36.1, 114.4)]);
     expect(places.map((x) => x.name)).toEqual(["Anyang", "Beijing", UNNAMED_PLACE]);
+  });
+});
+
+describe("postForPhoto", () => {
+  const photo = { lat: 1.3, lng: 103.82, takenAt: "2025-04-23" };
+  const posts = [
+    { id: "jb", status: "published", startDate: "2025-04-20", endDate: "2025-04-25", location: { lat: 1.49, lng: 103.74 } },
+    { id: "sg", status: "published", startDate: "2025-04-22", endDate: "2025-04-24", location: { lat: 1.29, lng: 103.85 } },
+    { id: "draft", status: "draft", startDate: "2025-04-23", endDate: null, location: { lat: 1.3, lng: 103.82 } },
+    { id: "kl", status: "published", startDate: "2025-04-23", endDate: null, location: { lat: 3.14, lng: 101.69 } },
+    { id: "old", status: "published", startDate: "2024-01-01", endDate: "2024-01-02", location: { lat: 1.3, lng: 103.82 } },
+  ];
+
+  it("picks the nearest published post whose dates cover the photo's day", () => {
+    expect(postForPhoto(photo, posts)).toBe("sg");
+  });
+
+  it("ignores drafts, other days and posts too far away", () => {
+    expect(postForPhoto({ ...photo, takenAt: "2025-04-26" }, posts)).toBeNull();
+    expect(postForPhoto({ lat: -33.9, lng: 151.2, takenAt: "2025-04-23" }, posts)).toBeNull();
+    expect(postForPhoto(photo, [posts[2]])).toBeNull();
+  });
+
+  it("lets the import's explicit link win, if that post is published", () => {
+    expect(postForPhoto({ ...photo, blogId: "jb" }, posts)).toBe("jb");
+    expect(postForPhoto({ ...photo, blogId: "draft" }, posts)).toBeNull();
+  });
+
+  it("treats a post without an end date as a single day", () => {
+    const one = [{ id: "day", status: "published", startDate: "2025-04-23", endDate: null, location: { lat: 1.3, lng: 103.82 } }];
+    expect(postForPhoto(photo, one)).toBe("day");
+    expect(postForPhoto({ ...photo, takenAt: "2025-04-24" }, one)).toBeNull();
   });
 });
 
@@ -71,6 +104,14 @@ describe("parsePhotoCollection", () => {
       placeName: "Singapore",
       caption: "Rain",
     });
+  });
+
+  it("keeps the source and post link the import wrote", () => {
+    const [p] = parsePhotoCollection({
+      type: "FeatureCollection",
+      features: [feature("s", 1, 1, "2025-01-01", { source: "NAS", blogId: "kyoto-trip" })],
+    });
+    expect(p).toMatchObject({ source: "NAS", blogId: "kyoto-trip" });
   });
 
   it("keeps explicit URLs and capture order within a day", () => {

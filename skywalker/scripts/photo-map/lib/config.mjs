@@ -16,7 +16,18 @@ const DEFAULTS = {
   thumbSize: 256,
   quality: 82,
   placeSearchKm: 80,
+  // Where photos came from, shown in the viewer's Info: [{ match, label }],
+  // first match wins; else "Google Photos" when a Takeout sidecar is found,
+  // else defaultSource.
+  sources: [],
+  defaultSource: "Photo folder",
+  // Photos tied to a post: [{ match, blogId }] (else the site matches posts
+  // by date and distance).
+  postLinks: [],
 };
+
+const isRuleList = (list, key) =>
+  Array.isArray(list) && list.every((r) => typeof r?.match === "string" && r.match.trim() && typeof r?.[key] === "string" && r[key].trim());
 
 const isFiniteIn = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
@@ -55,6 +66,9 @@ export function normalizeConfig(raw, baseDir) {
   }
   if (!isFiniteIn(config.quality, 1, 100)) errors.push("`quality` must be 1–100.");
   if (typeof config.publicPath !== "string" || !config.publicPath.endsWith("/")) errors.push("`publicPath` must end with /.");
+  if (!isRuleList(config.sources, "label")) errors.push('`sources` must be a list of { "match": "<pattern>", "label": "<name>" }.');
+  if (typeof config.defaultSource !== "string" || !config.defaultSource.trim()) errors.push("`defaultSource` must be a name, e.g. \"Photo folder\".");
+  if (!isRuleList(config.postLinks, "blogId")) errors.push('`postLinks` must be a list of { "match": "<pattern>", "blogId": "<post id>" }.');
 
   if (errors.length) throw new Error(`photo-map config has problems:\n  - ${errors.join("\n  - ")}`);
 

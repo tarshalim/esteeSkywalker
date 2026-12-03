@@ -255,12 +255,15 @@
   .photo-lightbox-actions {
     padding: 0 1rem 1rem;
   }
-  /* Three equal 44px buttons across the card. */
+  /* Three 44px buttons across the card, each as wide as its label needs. */
   .photo-lightbox-action {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     justify-content: center;
+    gap: 0.3rem;
     min-height: 44px;
-    padding: 0 0.5rem;
+    padding: 0 0.6rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
   }
   .photo-lightbox-info {
     margin: 0 1rem 1rem;

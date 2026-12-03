@@ -71,6 +71,12 @@ export function takeoutSidecarNames(fileName) {
   return [...new Set(names)];
 }
 
+/** Whether a photo has a Google Takeout sidecar next to it (so it came from Google Photos). */
+export function hasTakeoutSidecar(filePath, dirListing) {
+  const lower = new Set(dirListing.map((n) => n.toLowerCase()));
+  return takeoutSidecarNames(path.basename(filePath)).some((n) => lower.has(n.toLowerCase()));
+}
+
 /** The Takeout sidecar for a photo, parsed, or null. */
 export async function readTakeoutSidecar(filePath, dirListing = null) {
   const dir = path.dirname(filePath);

@@ -96,7 +96,8 @@ function boundsOf(map) {
  *   near a photo selects it. A fly target with `bounds` frames them;
  *   `keepZoom` moves without zooming.
  * - `cameraPadding` (a ref, { bottom }): map height covered by the photo
- *   sheet; fly-tos centre in what's still visible.
+ *   sheet; fly-tos centre in what's still visible. `bottomInset` (px): the
+ *   same, set when the sheet comes to rest; the map re-centres above it.
  */
 export default function GlobeMap({
   ref,
@@ -124,6 +125,7 @@ export default function GlobeMap({
   cooperativeGestures = false,
   photoMap = null,
   cameraPadding = null,
+  bottomInset = 0,
   onViewportChange = null,
   onCameraChange = null,
   onCountryClick,
@@ -351,6 +353,27 @@ export default function GlobeMap({
   useAutoRotate(mapRef, isReady && autoRotate);
 
   // --- Camera ----------------------------------------------------------------
+
+  // The phone sheet came to rest covering `bottomInset` px: centre the map in
+  // what's left, and pull a zoomed-out globe back so it still fits there.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!isReady || !map) return undefined;
+    const apply = () => {
+      const { clientWidth, clientHeight } = map.getContainer();
+      const covered = Math.min(bottomInset, clientHeight * 0.75);
+      const zoom = map.getZoom() < 3 ? Math.min(map.getZoom(), fitGlobeZoom(clientWidth, clientHeight - covered)) : map.getZoom();
+      map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: covered }, zoom, duration: prefersReducedMotion() ? 0 : 400 });
+    };
+    // Never cut a flight short (e.g. to a place picked in Places while the
+    // sheet slides back): re-centre once the camera is at rest.
+    if (!map.isMoving()) {
+      apply();
+      return undefined;
+    }
+    map.once("moveend", apply);
+    return () => map.off("moveend", apply);
+  }, [isReady, bottomInset]);
 
   // A new target object re-flies, even to the same spot. MapLibre's flyTo
   // pulls out and back in on long hops by itself; a grab cancels it.

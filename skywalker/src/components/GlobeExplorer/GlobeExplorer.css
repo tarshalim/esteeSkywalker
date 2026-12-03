@@ -46,7 +46,8 @@
 .globe-pin-dock {
   position: absolute;
   left: 12px;
-  bottom: calc(12px + var(--stage-safe-bottom));
+  /* Clear of the map credits line along the bottom edge. */
+  bottom: calc(24px + var(--stage-safe-bottom));
   z-index: calc(var(--z-hud) + 1);
   display: flex;
   align-items: center;

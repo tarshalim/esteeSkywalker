@@ -99,7 +99,7 @@ export function loadSamplePhotoMap() {
           features.push({
             type: "Feature",
             geometry: { type: "Point", coordinates: [Number(lng.toFixed(5)), Number(lat.toFixed(5))] },
-            properties: { id: `sample-${n}`, takenAt: day, placeName: city.name, imageUrl: thumb, thumbnailUrl: thumb },
+            properties: { id: `sample-${n}`, takenAt: day, placeName: city.name, source: "Sample data", imageUrl: thumb, thumbnailUrl: thumb },
           });
           n += 1;
         }

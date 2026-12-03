@@ -19,7 +19,7 @@ import path from "node:path";
 import { allowlistMatcher } from "./allowlist.mjs";
 import { GEONAMES_CREDIT, placeNameFor } from "./geonames.mjs";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, writePublishedImages } from "./images.mjs";
-import { readPhotoFacts } from "./metadata.mjs";
+import { hasTakeoutSidecar, readPhotoFacts } from "./metadata.mjs";
 import { publicPosition } from "./privacy.mjs";
 
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i;
@@ -61,6 +61,10 @@ const emptyReport = () => ({
 export async function runImport({ config, allowEntries, geoIndex, manifest, dryRun = false, force = false, log = () => {} }) {
   const report = emptyReport();
   const isAllowed = allowlistMatcher(allowEntries);
+  // First matching rule wins, for "where it came from" and "which post".
+  const ruleFor = (rules, rel) => rules.find((r) => allowlistMatcher([r.match])(rel));
+  const sourceRules = config.sources ?? [];
+  const postRules = config.postLinks ?? [];
   const files = await listSourceFiles(config.sourceDir);
   const imgDir = path.join(config.outputDir, "img");
   const thumbDir = path.join(config.outputDir, "thumb");
@@ -97,7 +101,8 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, dryR
 
     const abs = path.join(config.sourceDir, rel);
     try {
-      const facts = await readPhotoFacts(abs, await listingFor(path.dirname(abs)));
+      const listing = await listingFor(path.dirname(abs));
+      const facts = await readPhotoFacts(abs, listing);
       if (!facts.position) {
         report.skipped.noGps.push(rel);
         continue;
@@ -132,6 +137,8 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, dryR
         takenAt: facts.date.date,
         sortKey: facts.date.sortKey,
         placeName: placeNameFor(geoIndex, where, config.placeSearchKm),
+        source: ruleFor(sourceRules, rel)?.label ?? (hasTakeoutSidecar(abs, listing) ? "Google Photos" : config.defaultSource ?? "Photo folder"),
+        blogId: ruleFor(postRules, rel)?.blogId ?? null,
       });
     } catch (err) {
       report.skipped.unreadable.push({ file: rel, error: String(err?.message ?? err).slice(0, 200) });
@@ -146,7 +153,7 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, dryR
     features: published.map((p) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-      properties: { id: p.id, takenAt: p.takenAt, placeName: p.placeName },
+      properties: { id: p.id, takenAt: p.takenAt, placeName: p.placeName, source: p.source, ...(p.blogId ? { blogId: p.blogId } : {}) },
     })),
   };
 

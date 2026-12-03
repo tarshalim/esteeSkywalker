@@ -61,6 +61,9 @@ export function storedInfoRows(photo) {
     const source = photo.locationSource === "exif" ? "from the photo's GPS" : "set by hand";
     add("Location", `${photo.lat.toFixed(2)}, ${photo.lng.toFixed(2)} (${source}, rounded)`);
   }
+  // Photo map photos carry where they were imported from ("Google Photos",
+  // "NAS"…); everything else was uploaded through the site.
+  add("Source", photo.source || "Uploaded to Skywalker");
   add("Camera", photo.camera);
   add("Size", dimensionsLabel(photo.width, photo.height));
   add("File", formatFileSize(photo.fileSize));

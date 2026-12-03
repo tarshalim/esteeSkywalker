@@ -58,7 +58,8 @@ describe("storedInfoRows", () => {
   it("lists stored details in order, coordinates rounded", () => {
     const rows = storedInfoRows(photo);
     const byLabel = Object.fromEntries(rows.map((r) => [r.label, r.value]));
-    expect(rows.map((r) => r.label)).toEqual(["Date", "Time", "Place", "Location", "Camera", "Size", "File", "Type", "Tags", "Story"]);
+    expect(rows.map((r) => r.label)).toEqual(["Date", "Time", "Place", "Location", "Source", "Camera", "Size", "File", "Type", "Tags", "Story"]);
+    expect(byLabel.Source).toBe("Uploaded to Skywalker");
     expect(byLabel.Place).toBe("Johor Bahru, Malaysia");
     expect(byLabel.Location).toBe("1.49, 103.74 (from the photo's GPS, rounded)");
     expect(byLabel.Size).toBe("4032 × 3024 · 12.2 MP");
@@ -70,8 +71,14 @@ describe("storedInfoRows", () => {
     const rows = storedInfoRows({ type: "image", lat: null, lng: null, locationName: "Singapore", countryName: "Singapore" });
     expect(rows).toEqual([
       { label: "Place", value: "Singapore" },
+      { label: "Source", value: "Uploaded to Skywalker" },
       { label: "Type", value: "Photo" },
     ]);
+  });
+
+  it("shows where an imported photo came from", () => {
+    const rows = storedInfoRows({ type: "image", source: "Google Photos" });
+    expect(rows.find((r) => r.label === "Source").value).toBe("Google Photos");
   });
 });
 

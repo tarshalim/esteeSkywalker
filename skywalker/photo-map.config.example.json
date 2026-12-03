@@ -16,6 +16,16 @@
     { "name": "Work", "lat": 0.0, "lng": 0.0 }
   ],
 
+  "sources": [
+    { "match": "nas/**", "label": "NAS" },
+    { "match": "phone/**", "label": "iPhone" }
+  ],
+  "defaultSource": "Photo folder",
+
+  "postLinks": [
+    { "match": "2025/japan/**", "blogId": "my-japan-trip" }
+  ],
+
   "maxImageSize": 2048,
   "thumbSize": 256,
   "quality": 82,

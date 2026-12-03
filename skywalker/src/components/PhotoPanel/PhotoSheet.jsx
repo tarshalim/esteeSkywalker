@@ -16,11 +16,12 @@ const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion:
  * @param {"collapsed"|"half"|"full"} snap
  * @param {function} onSnapChange
  * @param {function(number)} onVisibleChange - visible height in px, every frame
+ * @param {function(number)} onSettle - visible height once it comes to rest
  * @param {React.ReactNode} header
  * @param {function(number): React.ReactNode} children - gets the hidden
  *   bottom inset (px) so scroll content can pad itself to stay reachable
  */
-export default function PhotoSheet({ snap, onSnapChange, hidden = false, onVisibleChange, header, children, label }) {
+export default function PhotoSheet({ snap, onSnapChange, hidden = false, onVisibleChange, onSettle, header, children, label }) {
   const sheetRef = useRef(null);
   const [height, setHeight] = useState(0);
   const y = useMotionValue(10000);
@@ -44,15 +45,19 @@ export default function PhotoSheet({ snap, onSnapChange, hidden = false, onVisib
     return y.on("change", report);
   }, [y, height, onVisibleChange]);
 
-  // Glide to the snap (or out of sight).
+  // Glide to the snap (or out of sight), then report how much map it covers.
+  const onSettleRef = useRef(onSettle);
+  onSettleRef.current = onSettle;
   useEffect(() => {
     if (!height) return undefined;
     setInset(target);
+    const settled = () => onSettleRef.current?.(Math.max(height - target, 0));
     if (prefersReducedMotion() || y.get() > height) {
       y.set(target);
+      settled();
       return undefined;
     }
-    const animation = animate(y, target, SPRING);
+    const animation = animate(y, target, { ...SPRING, onComplete: settled });
     return () => animation.stop();
   }, [target, height, y]);
 

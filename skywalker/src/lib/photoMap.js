@@ -8,7 +8,10 @@
 //     "features": [
 //       { "type": "Feature",
 //         "geometry": { "type": "Point", "coordinates": [103.82, 1.35] },   // rounded to 2 dp at import
-//         "properties": { "id": "8f0c…", "takenAt": "2025-04-23", "placeName": "Singapore", "caption": "…" } } ] }
+//         "properties": { "id": "8f0c…", "takenAt": "2025-04-23", "placeName": "Singapore",
+//                         "source": "Google Photos", "blogId": "…", "caption": "…" } } ] }
+//
+// `source`, `blogId` and `caption` are optional.
 //
 // Dates only, never times. Image URLs are built from the id (imageBase +
 // id + "." + ext); a feature may instead carry its own `imageUrl` /
@@ -24,6 +27,8 @@
  * @property {string} takenAt - "YYYY-MM-DD"
  * @property {string} placeName
  * @property {string} [caption]
+ * @property {string} [source] - where it came from, e.g. "Google Photos", "NAS"
+ * @property {string} [blogId] - a post it's tied to by the import config
  */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,6 +64,9 @@ export function parsePhotoCollection(collection) {
       takenAt: p.takenAt,
       placeName: typeof p.placeName === "string" ? p.placeName : "",
       ...(typeof p.caption === "string" && p.caption ? { caption: p.caption } : {}),
+      // Where it came from ("Google Photos", "NAS"…) and a post it's tied to (import config).
+      ...(typeof p.source === "string" && p.source ? { source: p.source } : {}),
+      ...(typeof p.blogId === "string" && p.blogId ? { blogId: p.blogId } : {}),
     });
   }
   // Newest day first; within a day, file order (the import keeps capture order).
@@ -174,6 +182,45 @@ export function groupPlaces(photos) {
 
 /** "1 item", "23,030 items". */
 export const formatItemCount = (n) => `${new Intl.NumberFormat("en").format(n)} item${n === 1 ? "" : "s"}`;
+
+/** How far a photo may be from a post's location to count as from that post. */
+export const POST_MATCH_KM = 50;
+
+const toRad = (d) => (d * Math.PI) / 180;
+function kmBetween(a, b) {
+  const h =
+    Math.sin(toRad(b.lat - a.lat) / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(toRad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * The published post a photo map photo belongs to, if any: the photo's day
+ * falls within the post's dates and it was taken within POST_MATCH_KM of
+ * the post's location; the nearest such post wins. A `blogId` set at
+ * import (a config rule) always wins, if that post is published.
+ * @param {PhotoPoint & { blogId?: string }} photo
+ * @param {{ id: string, status?: string, startDate?: string, endDate?: ?string, location?: {lat:?number,lng:?number} }[]} posts
+ * @returns {?string} post id
+ */
+export function postForPhoto(photo, posts) {
+  const published = posts.filter((p) => p.status === "published");
+  if (photo.blogId) return published.some((p) => p.id === photo.blogId) ? photo.blogId : null;
+  let best = null;
+  let bestKm = POST_MATCH_KM;
+  for (const post of published) {
+    const start = post.startDate?.slice(0, 10);
+    const end = (post.endDate || post.startDate)?.slice(0, 10);
+    if (!start || photo.takenAt < start || photo.takenAt > end) continue;
+    const { lat, lng } = post.location ?? {};
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const km = kmBetween(photo, { lat, lng });
+    if (km <= bestKm) {
+      best = post.id;
+      bestKm = km;
+    }
+  }
+  return best;
+}
 
 /** Centre of a bounds box, longitude wrapped to [-180, 180). */
 export function boundsCenter([[west, south], [east, north]]) {

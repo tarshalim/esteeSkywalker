@@ -55,8 +55,12 @@ export function ensurePhotoMapLayers(map, palette, credit = "") {
         "heatmap-weight": 1,
         // Gentle at globe scale, where many photos share a pixel; stronger
         // close in, where each walk should still glow.
-        "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.3, 5, 0.6, 9, 0.9, 13, 1.4, 16, 2],
-        "heatmap-radius": ["interpolate", ["exponential", 1.6], ["zoom"], 0, 3, 4, 8, 8, 14, 11, 18, 14, 26, 17, 40],
+        // Strong enough to spot from the whole globe; low at city zoom, where
+        // tens of thousands of photos would otherwise all read as "max" and
+        // flatten into one pink blob instead of purple → orange → pink.
+        "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.6, 5, 0.45, 8, 0.12, 11, 0.12, 13, 0.3, 15, 0.7, 17, 1.2],
+        // Soft blobs from the globe; tighter in town so streets and parks show.
+        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 10, 4, 12, 8, 9, 11, 10, 14, 16, 17, 30],
         "heatmap-color": HEAT_COLOR,
         // Fades at street level so the streets underneath stay readable.
         "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 15, 0.85, 18, 0.55],

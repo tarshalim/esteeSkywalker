@@ -25,6 +25,7 @@ import * as pinStore from "../../lib/pinStore";
 import { buildStoryPins, isShownByStop, materializePin, pinsNear } from "../../lib/pinStore";
 import { useDataChanges } from "../../lib/liveSync";
 import { isPointInView, clusterPhotosByLocation, hasCoords } from "../../lib/geo";
+import { postForPhoto } from "../../lib/photoMap";
 import { useAuth } from "../../lib/auth";
 import { useGlobeSession } from "../../lib/globeSession";
 import { useGlobePrefs } from "../../lib/globePrefs";
@@ -51,10 +52,14 @@ const reportLoadError = (what) => (err) => console.error(`Failed to load ${what}
 // Its own chunk (it has a second, small map): only loads when Places opens.
 const PlacesView = lazy(() => import("../PlacesView/PlacesView"));
 
-/** A photo map photo in the shape the shared viewer (PhotoLightbox) reads. */
-const toViewerItem = (photo) => ({
+/**
+ * A photo map photo in the shape the shared viewer (PhotoLightbox) reads,
+ * with the post it belongs to (config link, else same days and nearby;
+ * see postForPhoto) so the viewer can link to it.
+ */
+const toViewerItem = (photo, posts) => ({
   id: photo.id,
-  source: "photo-map",
+  origin: "photo-map",
   type: "image",
   url: photo.imageUrl,
   thumbUrl: photo.thumbnailUrl,
@@ -62,6 +67,8 @@ const toViewerItem = (photo) => ({
   countryCode: "",
   timestamp: photo.takenAt,
   caption: photo.caption ?? "",
+  source: photo.source ?? "",
+  blogId: postForPhoto(photo, posts),
 });
 
 /** "pin=…&trip=…&stop=…" for the editor/gallery deep links that start inside a location (and trip, and stop). */
@@ -721,19 +728,22 @@ export default function GlobeExplorer({
 
   // How much of the map the phone photo sheet covers: fly-tos centre above it.
   const cameraPaddingRef = useRef({ bottom: 0 });
+  // Set when the sheet comes to rest: the globe re-centres above it.
+  const [sheetInset, setSheetInset] = useState(0);
   const handleSheetInset = useCallback((px) => {
     cameraPaddingRef.current = { bottom: px };
+    setSheetInset(Math.round(px));
   }, []);
 
   // Photo map photos open in the shared viewer, paging through all of them.
   const { selectPhoto, selectDate, targetForDate, photoById } = photoMap;
-  const mapViewerItems = useMemo(() => photoMap.photos.map(toViewerItem), [photoMap.photos]);
+  const mapViewerItems = useMemo(() => photoMap.photos.map((p) => toViewerItem(p, blogs)), [photoMap.photos, blogs]);
   const openMapPhoto = useCallback(
     (photo) => {
-      setLightboxPhoto(toViewerItem(photo));
+      setLightboxPhoto(mapViewerItems.find((item) => item.id === photo.id) ?? toViewerItem(photo, blogs));
       setLightboxList(mapViewerItems);
     },
-    [mapViewerItems]
+    [mapViewerItems, blogs]
   );
   // A tile in the sheet: select it on the map (no zoom change) and open it.
   const handleMapPhotoClick = useCallback(
@@ -757,7 +767,7 @@ export default function GlobeExplorer({
   const handleViewerNavigate = useCallback(
     (item) => {
       setLightboxPhoto(item);
-      const photo = item.source === "photo-map" ? photoById(item.id) : null;
+      const photo = item.origin === "photo-map" ? photoById(item.id) : null;
       if (photo) selectPhoto(photo);
     },
     [photoById, selectPhoto]
@@ -905,6 +915,7 @@ export default function GlobeExplorer({
             deferUntilVisible={variant === "embedded"}
             photoMap={hasPhotoMap ? globePhotoMap : null}
             cameraPadding={cameraPaddingRef}
+            bottomInset={sheetInset}
             photos={visiblePhotos}
             customPins={globeLocationPins}
             journeys={visibleJourneys}

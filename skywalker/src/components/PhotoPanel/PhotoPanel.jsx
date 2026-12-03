@@ -65,15 +65,12 @@ export default function PhotoPanel({ photoMap, stories, onPhotoClick, onDateSett
   );
   useEffect(() => () => clearTimeout(settleRef.current), []);
 
-  // Map controls ride above the sheet; the camera centres in what's left.
-  const handleVisible = useCallback(
-    (px) => {
-      const parent = rootRef.current?.parentElement ?? null;
-      parent?.style.setProperty("--sheet-visible", `${Math.round(px)}px`);
-      onInsetChange?.(px);
-    },
-    [onInsetChange]
-  );
+  // Map controls ride above the sheet as it moves; once it settles, the map
+  // re-centres in what's left (onInsetChange).
+  const handleVisible = useCallback((px) => {
+    const parent = rootRef.current?.parentElement ?? null;
+    parent?.style.setProperty("--sheet-visible", `${Math.round(px)}px`);
+  }, []);
   useEffect(() => {
     const parent = rootRef.current?.parentElement;
     if (isDesktop) {
@@ -193,6 +190,7 @@ export default function PhotoPanel({ photoMap, stories, onPhotoClick, onDateSett
         onSnapChange={setSnap}
         hidden={hidden || covered}
         onVisibleChange={handleVisible}
+        onSettle={onInsetChange}
         label="Photos"
         header={
           <>

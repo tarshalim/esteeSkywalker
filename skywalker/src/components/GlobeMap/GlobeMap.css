@@ -128,7 +128,10 @@
   line-height: 1.4;
   background: color-mix(in srgb, var(--bg-elevated) 65%, transparent);
   color: var(--text-muted);
-  max-width: min(70vw, 420px);
+  /* One line along the bottom, phones included (~300px of text; the pin
+     dock sits above it). A % max-width can't work here: MapLibre's corner
+     box shrinks to fit its content, so it would just wrap earlier. */
+  white-space: nowrap;
 }
 .globe-map .maplibregl-ctrl-attrib a {
   color: inherit;

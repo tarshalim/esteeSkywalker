@@ -123,7 +123,7 @@ export default function PhotoLightbox({ photo, onClose, photos = null, onNavigat
           )}
           {index >= 0 && photos.length > 1 && (
             <span className="photo-lightbox-count" aria-live="polite">
-              {index + 1} / {photos.length}
+              {(index + 1).toLocaleString("en")} / {photos.length.toLocaleString("en")}
             </span>
           )}
         </div>
