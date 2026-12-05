@@ -27,8 +27,15 @@ const SPOTIFY_SEEK_SETTLE_MS = 1000;
 const SPOTIFY_END_MARGIN_SEC = 0.75;
 // Starting this far before the trim start (e.g. a fresh play from 0:00) jumps to it.
 const SPOTIFY_START_TOLERANCE_SEC = 1;
+// A pause this close to the track's end (with no pause asked for) is the track running out.
+const SPOTIFY_RAN_OUT_SEC = 2;
 
-const NOOP_CALLBACKS = { onPlay() {}, onPause() {}, onBlocked() {}, onError() {}, onTitle() {} };
+// Pressing play this close before the trim start still counts as "at the start" (as in attachTrim).
+const START_TOLERANCE_SEC = 0.25;
+
+const outsideTrim = (sec, trim) => sec < trim.start - START_TOLERANCE_SEC || (trim.end != null && sec >= trim.end);
+
+const NOOP_CALLBACKS ={ onPlay() {}, onPause() {}, onBlocked() {}, onError() {}, onTitle() {} };
 
 let youTubeApi = null;
 let spotifyApi = null;
@@ -158,6 +165,10 @@ function createYouTubeEngine(music, mountEl, cb, { autoplay = true, width = 1, h
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) {
+              // A play outside the segment (the embed's own play button after the
+              // segment finished, or a seek before the start) starts it over.
+              if (trimmed && outsideTrim(player.getCurrentTime(), trim)) player.seekTo(trim.start, true);
+              finished = false;
               if (trimmed && !trimTimer && trim.end != null) {
                 trimTimer = setInterval(() => {
                   if (player.getCurrentTime() >= trim.end) reachEnd(YT);
@@ -213,11 +224,19 @@ function createSpotifyEngine(music, mountEl, cb, { width = "100%", height = 80 }
   let controller = null;
   let destroyed = false;
   let isPaused = true;
+  // Set by pause(), so a pause the reader asked for near the end isn't taken for the track running out.
+  let pausing = false;
   // resume() only works once something has played; the first start needs play().
   let started = false;
-  // Set when a non-looping segment finishes, so the next play() starts it over.
+  // A non-looping segment that reached its end: `stopping` while our pause is on
+  // its way, then `finished`, so the next play (ours or the embed's own button)
+  // starts it over instead of being paused again at the end.
+  let stopping = false;
   let finished = false;
   let lastSeekAt = 0;
+  // Last playing position (seconds) and track length, to tell the track running out from a pause.
+  let lastPos = 0;
+  let lastDuration = 0;
   const trim = readTrim(music, { loop: true });
   const host = document.createElement("div");
   mountEl.appendChild(host);
@@ -235,14 +254,20 @@ function createSpotifyEngine(music, mountEl, cb, { width = "100%", height = 80 }
     if (trim.start > 0 && pos < trim.start - SPOTIFY_START_TOLERANCE_SEC) {
       seek(trim.start);
     } else if (end != null && pos >= end) {
-      if (trim.loop) {
+      if (trim.loop || finished) {
+        finished = false;
         seek(trim.start);
-      } else {
-        finished = true;
+      } else if (!stopping) {
+        stopping = true;
         controller.pause();
       }
     }
   };
+
+  // A looping track that ran out anyway (position updates too sparse to catch the
+  // end margin, or a 30-second preview ending before the trim end) starts over.
+  const ranOut = () =>
+    trim.loop && !stopping && lastDuration > 0 && lastPos >= lastDuration - SPOTIFY_RAN_OUT_SEC;
 
   loadSpotifyApi()
     .then((IFrameAPI) => {
@@ -252,9 +277,25 @@ function createSpotifyEngine(music, mountEl, cb, { width = "100%", height = 80 }
         if (destroyed) return ctrl.destroy();
         controller = ctrl;
         ctrl.addListener("playback_update", (e) => {
-          if (!e.data.isPaused) enforceTrim(e.data);
-          if (e.data.isPaused === isPaused) return;
-          isPaused = e.data.isPaused;
+          const { isPaused: nowPaused, position, duration } = e.data;
+          if (!nowPaused) {
+            lastPos = position / 1000;
+            if (duration) lastDuration = duration / 1000;
+            enforceTrim(e.data);
+          }
+          if (nowPaused === isPaused) return;
+          if (nowPaused && !pausing && ranOut()) {
+            // Keep reporting "playing": this is the loop, not a pause.
+            lastPos = 0;
+            ctrl.play();
+            return;
+          }
+          if (nowPaused && stopping) {
+            stopping = false;
+            finished = true;
+          }
+          pausing = false;
+          isPaused = nowPaused;
           if (!isPaused) started = true;
           (isPaused ? cb.onPause : cb.onPlay)();
         });
@@ -275,7 +316,9 @@ function createSpotifyEngine(music, mountEl, cb, { width = "100%", height = 80 }
       else controller.play();
     },
     pause() {
-      if (controller && !isPaused) controller.pause();
+      if (!controller || isPaused) return;
+      pausing = true;
+      controller.pause();
     },
     destroy() {
       destroyed = true;

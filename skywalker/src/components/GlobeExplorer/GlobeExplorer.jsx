@@ -86,6 +86,9 @@ const toViewerItem = (photo, posts) => ({
   thumbUrl: photo.thumbnailUrl,
   locationName: photo.placeName,
   countryCode: "",
+  // Already rounded to 2 dp at import; the Info map rounds again regardless.
+  lat: photo.lat,
+  lng: photo.lng,
   timestamp: photo.takenAt,
   caption: photo.caption ?? "",
   source: photo.source ?? "",
@@ -651,7 +654,14 @@ export default function GlobeExplorer({
     async ({ title, note, placeName, startTrip = false }) => {
       if (!pendingPin) return;
       try {
-        const pin = await pinStore.createPin({ lat: pendingPin.lat, lng: pendingPin.lng, title, note, placeName });
+        const pin = await pinStore.createPin({
+          lat: pendingPin.lat,
+          lng: pendingPin.lng,
+          title,
+          note,
+          placeName,
+          ...pinStore.pinPlaceFields(pendingPin, placeName, countryFeatures),
+        });
         setCustomPins((prev) => [...prev, pin]);
         setPendingPin(null);
         // Straight into its quick card: write a story here or attach some —
@@ -664,7 +674,7 @@ export default function GlobeExplorer({
         window.alert(`Couldn't save pin: ${errorMessage(err)}`);
       }
     },
-    [pendingPin, selectStoryPin]
+    [pendingPin, selectStoryPin, countryFeatures]
   );
 
   const handleCancelPendingPin = useCallback(() => {

@@ -21,7 +21,7 @@ const MIN_LENGTH = 3;
 const MAX_LENGTH = 24;
 
 /** Plural -> singular for the regular cases; irregulars go in tag_aliases. */
-export function singular(word) {
+function singular(word) {
   if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
   if (word.length > 4 && /(ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
   if (word.length > 3 && word.endsWith("s") && !/(ss|us|is)$/.test(word)) return word.slice(0, -1);

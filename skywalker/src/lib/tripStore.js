@@ -112,14 +112,20 @@ function normalizeStops(stops = []) {
   return sortStops(cleaned).map((s, i) => ({ ...s, sequenceOrder: i }));
 }
 
+// Same text as the save_trip function raises.
+export const TRIP_GONE = "This trip no longer exists. It may have been deleted elsewhere.";
+export const TRIP_PIN_GONE = "This trip's pin no longer exists. It may have been deleted elsewhere.";
+
 /**
  * Creates or updates a trip together with its companion intervals and stops
- * (both replaced wholesale). Throws with a readable message when the dates
- * don't line up.
+ * (both replaced wholesale), all or nothing. `input.id` means an edit: it
+ * never re-creates a trip deleted in the meantime. Throws with a readable
+ * message when the dates don't line up, or the trip or its pin is gone.
  * @param {Partial<Trip> & { locationId: string, title: string, startDate: string, endDate: string }} input
  * @returns {Promise<Trip>}
  */
 export async function saveTrip(input) {
+  const isNew = !input.id;
   const now = new Date().toISOString();
   // Picked field by field: callers may pass a trip with posts/photos joined on.
   const trip = {
@@ -140,12 +146,16 @@ export async function saveTrip(input) {
 
   if (supabase) {
     const { companions, stops, ...data } = trip;
+    // TODO(§9 #96): pass `is_new: isNew` once 20261203020000_save_trip_edit_guard.sql
+    // is applied; the live 3-argument save_trip still upserts.
     unwrap(await supabase.rpc("save_trip", { trip: data, companions, stops }));
     notifyDataChanged("trips");
     return trip;
   }
+  if (!readJSON(MOCK_KEYS.pins, []).some((p) => p.id === trip.locationId)) throw new Error(TRIP_PIN_GONE);
   const trips = readJSON(TRIPS_KEY, []);
   const idx = trips.findIndex((t) => t.id === trip.id);
+  if (idx === -1 && !isNew) throw new Error(TRIP_GONE);
   const prevLocationId = idx === -1 ? null : trips[idx].locationId;
   if (idx === -1) trips.push(trip);
   else trips[idx] = { ...trips[idx], ...trip, createdAt: trips[idx].createdAt };

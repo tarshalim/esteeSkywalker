@@ -218,6 +218,20 @@ describe("country codes", () => {
     expect(codes.every((c) => /^[A-Z]{2}$/.test(c))).toBe(true);
     expect(new Set(codes).size).toBe(codes.length);
   });
+
+  it("the shipped geojson has Singapore, cut out of Malaysia rather than overlapping it", () => {
+    const { features } = JSON.parse(readFileSync(new URL("../../public/data/countries.geojson", import.meta.url), "utf8"));
+    const at = (lat, lng) => countryContainingPoint(lat, lng, features);
+    expect(at(1.35, 103.82)).toEqual({ code: "SG", name: "Singapore", continent: "Asia" });
+    expect(at(1.446, 103.823)?.code).toBe("SG"); // Woodlands, on the Johor Strait
+    expect(at(1.36, 103.99)?.code).toBe("SG"); // Changi
+    expect(at(1.25, 103.83)?.code).toBe("SG"); // Sentosa
+    expect(at(1.49, 103.74)?.code).toBe("MY"); // Johor Bahru, across the strait
+    expect(at(3.14, 101.69)?.code).toBe("MY"); // Kuala Lumpur
+    expect(at(1.2, 103.8)).toBeNull(); // the Singapore Strait is sea, not Malaysia
+    expect(countryList(features).filter((c) => c.code === "SG")).toHaveLength(1);
+    expect(continentForCountryCode("SG", features)).toBe("Asia");
+  });
 });
 
 describe("labels", () => {

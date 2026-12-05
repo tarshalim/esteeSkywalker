@@ -1,4 +1,4 @@
-import { formatDateRange } from "./dateFilters";
+import { dateTime, formatDateRange } from "./dateFilters";
 
 // Pure helpers for the Location -> Trip -> (posts, gallery items) hierarchy.
 // No store imports, so filters, pickers and search can all share them.
@@ -39,6 +39,30 @@ export function draftFromTrip(trip) {
 export function sortStops(stops) {
   return [...stops].sort(
     (a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? "") || (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0)
+  );
+}
+
+/** A post's own date: `startDate`, else the legacy mirrors. */
+const postStart = (post) => post.startDate ?? post.postDate ?? post.date;
+const trailX = (post) => (Number.isFinite(post.trackX) ? post.trackX : 0);
+
+/**
+ * A trip's posts in the order they happened: by date, then (same day) by
+ * where their stop falls in the journey, then by trail position (creation
+ * order). A missing or broken date sorts first instead of breaking the sort.
+ * Newest first is this list reversed. Returns a new array.
+ * @param {import("../types/hierarchy").BlogPost[]} posts
+ * @param {?{ stops?: TripStop[] }} [trip] - for the stop order; optional
+ */
+export function sortPostsByJourney(posts, trip = null) {
+  const stopIndex = new Map(sortStops(trip?.stops ?? []).map((s, i) => [s.id, i]));
+  const stopOf = (p) => stopIndex.get(p.stopId) ?? -1;
+  return [...posts].sort(
+    (a, b) =>
+      dateTime(postStart(a)) - dateTime(postStart(b)) ||
+      stopOf(a) - stopOf(b) ||
+      trailX(a) - trailX(b) ||
+      String(a.id).localeCompare(String(b.id))
   );
 }
 
@@ -232,9 +256,14 @@ export function validateTripBasics(trip) {
  * Why a trip (or draft) can't be saved, or null. Companion intervals must sit
  * inside the trip and name at least one person; stops must sit inside the
  * trip, have a name, and either valid coordinates or none.
+ *
+ * `stopsHidden`: the form shows the trip's dates but not its stops (My
+ * Stories), so a stop the new dates leave out is named with its own dates and
+ * where to change it, instead of an error the reader can't act on.
  * @param {TripDraft | Trip} trip
+ * @param {{ stopsHidden?: boolean }} [options]
  */
-export function validateTrip(trip) {
+export function validateTrip(trip, { stopsHidden = false } = {}) {
   const basics = validateTripBasics(trip);
   if (basics) return basics;
   for (const c of trip.companions ?? []) {
@@ -248,7 +277,11 @@ export function validateTrip(trip) {
     if (!s.locationName?.trim()) return `Stop ${i + 1}: give it a place name`;
     if (!s.startDate || !s.endDate) return `${where}: pick both dates`;
     if (s.endDate < s.startDate) return `${where}: the end date is before the start date`;
-    if (s.startDate < trip.startDate || s.endDate > trip.endDate) return `${where}: dates must fall within the trip`;
+    if (s.startDate < trip.startDate || s.endDate > trip.endDate) {
+      return stopsHidden
+        ? `${where} (${formatDateRange(s.startDate, s.endDate)}) is outside these dates. Keep the trip covering it, or change the stop from the trip's pin on the globe first.`
+        : `${where}: dates must fall within the trip`;
+    }
     const hasLat = s.lat != null && s.lat !== "";
     const hasLng = s.lng != null && s.lng !== "";
     if (hasLat !== hasLng) return `${where}: enter both latitude and longitude, or neither`;

@@ -89,8 +89,10 @@ export async function uploadBlogAudio(file) {
   if (!supabase) return { type: "upload", url: await fileToDataUrl(file), title };
   const ext = file.name.split(".").pop()?.toLowerCase() || "mp3";
   const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
-  // Some browsers report "" for .m4a/.wav, which the bucket's MIME allowlist rejects.
-  const contentType = file.type || EXT_MIME[ext] || "audio/mpeg";
+  // The bucket has a MIME allowlist. validateAudioFile passes a file on its
+  // extension alone, and some browsers report "" or an odd type (audio/mpeg3,
+  // audio/x-pn-wav) for those, so send the extension's type instead.
+  const contentType = AUDIO_MIME.test(file.type) ? file.type : EXT_MIME[ext] || "audio/mpeg";
   const { error } = await supabase.storage.from(AUDIO_BUCKET).upload(path, file, { contentType, upsert: false });
   if (error) throw error;
   const url = supabase.storage.from(AUDIO_BUCKET).getPublicUrl(path).data.publicUrl;

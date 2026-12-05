@@ -1,7 +1,8 @@
 import { makeId } from "./storage";
 import { createCollection } from "./collection";
 import { notifyDataChanged } from "./liveSync";
-import { distanceKm, hasCoords, roundPublicCoord } from "./geo";
+import { countryContainingPoint, distanceKm, formatCoords, hasCoords, roundPublicCoord } from "./geo";
+import { cityFromPlaceName } from "./geocode";
 import { supabase } from "./supabase";
 import { MOCK_KEYS, cascadePinDelete } from "./mockCascades";
 
@@ -67,6 +68,27 @@ export async function createPin({ lat, lng, title, note = "", placeName = null, 
   });
   notifyDataChanged("locations");
   return pin;
+}
+
+/**
+ * Country and city for a pin dropped at `point` and named `placeName` (the
+ * reverse-geocoded "Kyoto, Japan", a search pick, or the local fallback:
+ * "Japan", "North Atlantic Ocean" or raw coordinates). The country comes from
+ * the polygon containing the point, so a pin at sea gets none; the city from
+ * the place name, never from a coordinates label.
+ * @param {{lat:number,lng:number}} point
+ * @param {?string} placeName
+ * @param {object[]} countryFeatures - countries.geojson features ([] while loading)
+ * @returns {{countryCode:string,countryName:string,city:string}}
+ */
+export function pinPlaceFields(point, placeName, countryFeatures = []) {
+  const country = hasCoords(point) ? countryContainingPoint(point.lat, point.lng, countryFeatures) : null;
+  const isCoordsLabel = hasCoords(point) && placeName === formatCoords(point.lat, point.lng);
+  return {
+    countryCode: country?.code ?? "",
+    countryName: country?.name ?? "",
+    city: (!isCoordsLabel && cityFromPlaceName(placeName)) || "",
+  };
 }
 
 /**
@@ -158,6 +180,9 @@ export function buildStoryPins(pinList, blogs, showLoose = () => true, { trips =
       lng: blog.location.lng,
       title: blog.location.name,
       placeName: blog.location.name,
+      countryCode: blog.countryCode ?? "",
+      countryName: blog.countryName ?? "",
+      city: blog.city ?? "",
       note: "",
       createdAt: blog.createdAt,
       posts: [blog],
@@ -186,7 +211,7 @@ const materialized = new Map();
  */
 export async function materializePin(storyPin, linkPosts) {
   if (!storyPin.virtual) return storyPin;
-  const { blogId, lat, lng, title, placeName } = storyPin;
+  const { blogId, lat, lng, title, placeName, countryCode, countryName, city } = storyPin;
   const previous = materialized.get(blogId);
   const next = (async () => {
     const earlier = previous ? await previous.catch(() => null) : null;
@@ -195,7 +220,7 @@ export async function materializePin(storyPin, linkPosts) {
     // reused by a new post somewhere else.)
     const current = earlier && (await getPinById(earlier.id));
     if (current && hasCoords(current) && distanceKm(current, { lat, lng }) <= PIN_MERGE_RADIUS_KM) return current;
-    return createPin({ lat, lng, title, placeName });
+    return createPin({ lat, lng, title, placeName, countryCode, countryName, city });
   })();
   materialized.set(blogId, next);
   next.catch(() => {

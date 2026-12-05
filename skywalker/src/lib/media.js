@@ -1,6 +1,7 @@
 import { BLOCK_KIND, isEmbedUrl, toEmbedUrl } from "./blocks";
 import { parseSpotifyItem, parseYouTubeId, spotifyEmbedUrl, youTubeEmbedUrl } from "./mediaUrl";
 import { hasTrim, readTrim } from "./mediaTrim";
+import { formatDate } from "./dateFilters";
 
 // Stock cover older posts were published with when none was picked. New posts
 // keep an empty cover instead; this is only kept to recognise the legacy value.
@@ -70,6 +71,16 @@ export function trimmedAudioEmbed(element) {
     return { type: "spotify", id, uri: `spotify:${kind}:${id}`, ...trim };
   }
   return null;
+}
+
+/**
+ * What a grid tile says to a screen reader, now that tiles have no caption:
+ * "Open photo from Kyoto, 23 Apr 2025".
+ */
+export function openMediaLabel(item) {
+  const kind = item.type === "video" ? "video" : "photo";
+  const date = item.timestamp ? formatDate(item.timestamp, "short") : "";
+  return [`Open ${kind}${item.locationName ? ` from ${item.locationName}` : ""}`, date].filter(Boolean).join(", ");
 }
 
 function blogMediaBase(blog) {

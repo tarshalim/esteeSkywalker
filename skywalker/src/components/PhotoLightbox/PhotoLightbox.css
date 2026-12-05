@@ -1,274 +1,392 @@
-.photo-lightbox {
+/* Full-screen photo viewer: black, edge to edge, controls that fade. Always
+   dark, whatever the site theme. */
+
+.photo-viewer {
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(6px);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
 }
-
-.photo-lightbox-card {
-  position: relative;
-  max-width: min(900px, 100%);
-  max-height: 85vh;
-  background: var(--bg-elevated);
-  border-radius: 1rem;
-  /* The Info panel can make it taller than the screen: scroll inside. */
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 2px solid var(--border-strong);
+.photo-viewer:focus {
+  outline: none;
 }
-
-/* Photo area: holds the swipe layer, prev/next buttons and the counter. */
-.photo-lightbox-media {
-  position: relative;
-  background: #0b1220;
+/* Keyboard users only: a subtle light ring. */
+.photo-viewer :focus {
+  outline: none;
 }
-
-.photo-lightbox-swipe {
-  /* Horizontal drags page; vertical ones still scroll the card. */
-  touch-action: pan-y;
-}
-.photo-lightbox-swipe img {
-  -webkit-user-drag: none;
-  user-select: none;
-}
-
-.photo-lightbox-nav {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(8px);
-  color: #0f172a;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  z-index: 2;
-}
-.photo-lightbox-nav:hover {
-  background: rgba(255, 255, 255, 0.92);
-}
-.photo-lightbox-nav:focus-visible {
-  outline: 2px solid var(--yellow);
+.photo-viewer :focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
   outline-offset: 2px;
 }
-.photo-lightbox-nav.is-prev {
-  left: 0.75rem;
-}
-.photo-lightbox-nav.is-next {
-  right: 0.75rem;
+
+.photo-viewer-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.photo-lightbox-count {
+/* ---- The photo ------------------------------------------------------------ */
+
+.photo-viewer-stage {
   position: absolute;
-  left: 0.75rem;
-  top: 0.75rem;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(15, 23, 42, 0.6);
-  font-variant-numeric: tabular-nums;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Lets an embedded (YouTube/Vimeo) video size itself to the space. */
+  container-type: size;
+}
+.photo-viewer-swipe {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Horizontal drags page; the browser keeps vertical gestures. */
+  touch-action: pan-y;
+}
+/* The whole photo, as large as the space allows, never cropped. */
+.photo-viewer-swipe > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.photo-lightbox-actions {
+@media (hover: hover) {
+  .photo-viewer:not(.is-chrome) .photo-viewer-stage {
+    cursor: none;
+  }
+}
+
+/* ---- Controls --------------------------------------------------------------- */
+
+.photo-viewer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0 1.25rem 1rem;
+  padding: calc(env(safe-area-inset-top) + 0.5rem) calc(env(safe-area-inset-right) + 0.5rem) 2rem
+    calc(env(safe-area-inset-left) + 0.5rem);
+  /* Empty bar space lets taps through to the photo. */
+  pointer-events: none;
+}
+.photo-viewer-bar > * {
+  pointer-events: auto;
+}
+/* A soft shade so white icons read on bright photos. */
+.photo-viewer-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
 }
 
-.photo-lightbox-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 2.25rem;
-  padding: 0 0.9rem;
+.photo-viewer-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 600;
+  background: transparent;
+  color: #fff;
   cursor: pointer;
 }
-.photo-lightbox-action:hover:not(:disabled) {
-  border-color: var(--blue);
+.photo-viewer-icon:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
 }
-.photo-lightbox-action.is-active {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
+.photo-viewer-icon.is-active {
+  background: rgba(255, 255, 255, 0.18);
 }
-.photo-lightbox-action:disabled {
+.photo-viewer-icon:disabled {
   opacity: 0.6;
   cursor: progress;
 }
-.photo-lightbox-action:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+
+.photo-viewer-when {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.photo-viewer-date {
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo-viewer-count {
+  font-size: 0.75rem;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
 }
 
-.photo-lightbox-status {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+.photo-viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
-.photo-lightbox-status:empty {
+
+.photo-viewer-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  translate: 0 -50%;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  cursor: pointer;
+}
+.photo-viewer-nav:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+.photo-viewer-nav.is-prev {
+  left: calc(env(safe-area-inset-left) + 0.75rem);
+}
+.photo-viewer-nav.is-next {
+  right: calc(env(safe-area-inset-right) + 0.75rem);
+}
+/* Phones swipe instead. */
+@media (hover: none) and (pointer: coarse) {
+  .photo-viewer-nav {
+    display: none;
+  }
+}
+
+/* Fade: shown on mouse movement, keyboard focus or a tap, then hidden. */
+.photo-viewer-chrome,
+.photo-viewer-bar::before {
+  transition: opacity 0.25s ease;
+}
+.photo-viewer:not(.is-chrome) .photo-viewer-chrome,
+.photo-viewer:not(.is-chrome) .photo-viewer-bar::before {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Download / Save note: brief, over the photo, never a row. */
+.photo-viewer-status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+  translate: -50% 0;
+  z-index: 3;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(32, 33, 36, 0.92);
+  color: #fff;
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+}
+.photo-viewer-status:empty {
   display: none;
 }
 
-.photo-lightbox-info {
-  margin: 0 1.25rem 1.25rem;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-}
-.photo-lightbox-info dl {
-  margin: 0;
-  display: grid;
-  gap: 0.35rem;
-}
-.photo-lightbox-info-row {
-  display: grid;
-  grid-template-columns: 6rem 1fr;
-  gap: 0.75rem;
-  font-size: 0.85rem;
-}
-.photo-lightbox-info-row dt {
-  color: var(--text-muted);
-}
-.photo-lightbox-info-row dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.photo-lightbox-info-empty {
-  margin: 0.25rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+/* ---- Info: side panel (desktop), bottom sheet (phones) ---------------------- */
+
+.photo-viewer-info {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #202124;
+  color: #e8eaed;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
-.photo-lightbox-card img {
-  display: block;
-  width: 100%;
-  max-height: 70vh;
-  /* Whole photo, uncropped, on the dark media backdrop. */
-  object-fit: contain;
-}
-
-.photo-lightbox-meta {
+.photo-viewer-info-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 0.5rem 0.5rem 0 1.25rem;
+  background: #202124;
+}
+.photo-viewer-info-grip {
+  display: none;
+}
+.photo-viewer-info-label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
 }
 
-.photo-lightbox-meta-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
+.photo-viewer-info-body {
+  padding: 0.25rem 1.25rem 1.5rem;
+}
+.photo-viewer-info-title {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.photo-viewer-info-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #8ab4f8;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.photo-viewer-info-link:hover {
+  text-decoration: underline;
+}
+.photo-viewer-info-caption {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: rgba(232, 234, 237, 0.9);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.photo-lightbox-meta-text span {
-  color: var(--text-muted);
-  font-size: 0.85rem;
+.photo-viewer-info-rows {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1rem 0;
+}
+.photo-viewer-info-rows:empty {
+  display: none;
+}
+.photo-viewer-info-rows > div {
+  display: grid;
+  gap: 0.1rem;
+}
+.photo-viewer-info-rows dt {
+  font-size: 0.75rem;
+  color: rgba(232, 234, 237, 0.6);
+}
+.photo-viewer-info-rows dd {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
 }
 
-.photo-lightbox-blog-badge {
-  flex-shrink: 0;
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--blue-deep);
-  background: linear-gradient(to bottom right, var(--yellow-bright), var(--yellow));
-  white-space: nowrap;
+.photo-viewer-map {
+  position: relative;
+  height: 180px;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #2a2b2e;
 }
-.photo-lightbox-blog-badge:hover {
-  filter: brightness(1.05);
+/* Sized, not inset: MapLibre makes its container position: relative. */
+.photo-viewer-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+/* Map credits stay visible (required), as a quiet one-line strip. */
+.photo-viewer-map .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+.photo-viewer-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 1px 8px;
+  font-size: 9px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(232, 234, 237, 0.75);
+}
+.photo-viewer-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.photo-viewer-map .maplibregl-ctrl-attrib-inner {
+  display: block !important;
 }
 
-.photo-lightbox-close {
+/* "Around here", not a spot: a soft area, no pin. */
+.photo-viewer-map-area {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(138, 180, 248, 0.22);
+  border: 2px solid rgba(138, 180, 248, 0.75);
+  pointer-events: none;
+}
+.photo-viewer-map-error {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 999px;
-  background: var(--yellow);
-  color: var(--blue-deep);
-  border: none;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(232, 234, 237, 0.6);
 }
 
-@media (max-width: 640px) {
-  .photo-lightbox {
-    padding: 0.75rem;
+@media (max-width: 767px) {
+  .photo-viewer-info {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 75vh;
+    max-height: 75dvh;
+    border-left: none;
+    border-radius: 1rem 1rem 0 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
+    animation: photo-viewer-sheet-in 0.22s ease-out;
   }
-  /* Scroll inside the card instead of clipping the caption off the bottom. */
-  .photo-lightbox-card {
-    width: 100%;
-    max-height: calc(100dvh - 1.5rem);
-    overflow-y: auto;
+  .photo-viewer-info-head {
+    position: sticky;
+    padding-top: 0.75rem;
   }
-  .photo-lightbox-card img,
-  .photo-lightbox-card .media-view--full {
-    max-height: 60dvh;
+  .photo-viewer-info-grip {
+    display: block;
+    position: absolute;
+    top: 0.4rem;
+    left: 50%;
+    translate: -50% 0;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.3);
   }
-  .photo-lightbox-meta {
-    flex-wrap: wrap;
-    padding: 0.85rem 1rem 1rem;
+}
+
+@keyframes photo-viewer-sheet-in {
+  from {
+    transform: translateY(100%);
   }
-  .photo-lightbox-blog-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-viewer-chrome,
+  .photo-viewer-bar::before {
+    transition: none;
   }
-  .photo-lightbox-close {
-    width: 44px;
-    height: 44px;
-    top: 0.5rem;
-    right: 0.5rem;
-  }
-  .photo-lightbox-actions {
-    padding: 0 1rem 1rem;
-  }
-  /* Three 44px buttons across the card, each as wide as its label needs. */
-  .photo-lightbox-action {
-    flex: 1 1 auto;
-    justify-content: center;
-    gap: 0.3rem;
-    min-height: 44px;
-    padding: 0 0.6rem;
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
-  .photo-lightbox-info {
-    margin: 0 1rem 1rem;
-  }
-  .photo-lightbox-info-row {
-    grid-template-columns: 5rem 1fr;
+  .photo-viewer-info {
+    animation: none;
   }
 }

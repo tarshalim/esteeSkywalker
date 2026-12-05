@@ -43,6 +43,8 @@ describe("normalizeUsage", () => {
 describe("fileKind", () => {
   it("classifies by bucket, MIME type, then extension", () => {
     expect(fileKind("blog-drawings", "image/png", "a.png")).toBe("drawing");
+    expect(fileKind("media", "image/png", "drawings/2026-12-04/a.png")).toBe("drawing");
+    expect(fileKind("media", "image/png", "2026-12-04/drawings.png")).toBe("photo");
     expect(fileKind("media", "image/jpeg", "a.jpg")).toBe("photo");
     expect(fileKind("media", "video/quicktime", "a.mov")).toBe("video");
     expect(fileKind("media", "", "clip.MP4")).toBe("video");

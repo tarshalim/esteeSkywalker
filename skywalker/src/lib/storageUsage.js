@@ -43,9 +43,10 @@ export async function fetchStorageFiles() {
   return normalizeFiles(data);
 }
 
-/** "photo" | "video" | "audio" | "drawing" | "other", from the bucket, MIME type, then extension. */
+/** "photo" | "video" | "audio" | "drawing" | "other", from the folder or bucket, MIME type, then extension. */
 export function fileKind(bucket, mimetype, name = "") {
-  if (bucket === "blog-drawings") return "drawing";
+  // Drawings live in media/drawings/ (lib/drawings.js); blog-drawings was their planned bucket, never created.
+  if (bucket === "blog-drawings" || (bucket === "media" && name.startsWith("drawings/"))) return "drawing";
   const type = mimetype || "";
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (type.startsWith("image/") || /^(jpe?g|png|gif|webp|avif|heic|svg)$/.test(ext)) return "photo";

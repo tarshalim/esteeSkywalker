@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { ImagePlus, MapPin } from "lucide-react";
 import { fileToUrl } from "../../lib/files";
-import { extractPhotoMetadata, formatFileSize } from "../../lib/exif";
+import { extractPhotoMetadata, formatFileSize, isUploadableMedia, isVideoFile } from "../../lib/exif";
 import { cityFromPlaceName, reverseGeocode } from "../../lib/geocode";
 import { useCountriesGeoJson } from "../../hooks/useCountriesGeoJson";
 import { findCountryForPoint, continentForCountryCode, centroidForCountryCode, distanceKm } from "../../lib/geo";
@@ -154,7 +154,8 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
 
   const loadFile = async (file) => {
     if (!file) return;
-    if (!/^(image|video)\//.test(file.type)) {
+    // Some OS pickers leave `type` empty for .mov/.m4v; lib/files and lib/exif go by the extension then.
+    if (!isUploadableMedia(file)) {
       setError("That file isn't an image or video.");
       return;
     }
@@ -174,7 +175,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
     }
     if (token !== pickTokenRef.current) return;
     setPreviewUrl(dataUrl);
-    setMediaType(file.type.startsWith("video/") ? "video" : "image");
+    setMediaType(isVideoFile(file) ? "video" : "image");
     setCamera(metadata.camera ?? "");
     setPlaceName(null);
     setSuggestDismissed(false);

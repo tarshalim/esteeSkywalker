@@ -35,8 +35,9 @@ function validateUpload(file) {
     throw new Error("That video format can't play on the web — use MP4, WebM or MOV.");
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    const what = type.startsWith("video/") ? "Videos" : "Files";
-    throw new Error(`${what} must be ${formatMb(MAX_UPLOAD_BYTES)} or smaller — this one is ${formatMb(file.size)}. Try a shorter or lower-resolution clip.`);
+    const isVideo = type.startsWith("video/");
+    const hint = isVideo ? " Try a shorter or lower-resolution clip." : type.startsWith("image/") ? " Try exporting a smaller copy." : "";
+    throw new Error(`${isVideo ? "Videos" : "Files"} must be ${formatMb(MAX_UPLOAD_BYTES)} or smaller — this one is ${formatMb(file.size)}.${hint}`);
   }
 }
 

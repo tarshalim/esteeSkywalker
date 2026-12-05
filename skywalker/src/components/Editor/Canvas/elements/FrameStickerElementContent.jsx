@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { findFrame } from "../../../../data/stickers";
 import { fileToUrl } from "../../../../lib/files";
+import { errorMessage } from "../../../../lib/errors";
 import { useTap } from "./useTap";
 
 export default function FrameStickerElementContent({ element, editable, actions, zoom }) {
@@ -14,11 +15,20 @@ export default function FrameStickerElementContent({ element, editable, actions,
   const offsetX = live?.offsetX ?? element.imageOffsetX;
   const offsetY = live?.offsetY ?? element.imageOffsetY;
 
+  const [error, setError] = useState(null);
+
   const handlePick = async (e) => {
     const file = e.target.files?.[0];
+    // Reset so picking the same file again after an error still fires onChange.
+    e.target.value = "";
     if (!file) return;
-    const dataUrl = await fileToUrl(file);
-    actions.updateElement(element.id, { imageSrc: dataUrl, imageOffsetX: 0, imageOffsetY: 0 });
+    setError(null);
+    try {
+      const dataUrl = await fileToUrl(file);
+      actions.updateElement(element.id, { imageSrc: dataUrl, imageOffsetX: 0, imageOffsetY: 0 });
+    } catch (err) {
+      setError(`Couldn't add that photo: ${errorMessage(err)}`);
+    }
   };
 
   const startDrag = (e) => {
@@ -85,6 +95,11 @@ export default function FrameStickerElementContent({ element, editable, actions,
           <ImagePlus size={20} />
           {editable ? "Click to add a photo" : ""}
         </button>
+      )}
+      {editable && error && (
+        <p role="alert" className="absolute inset-x-2 bottom-2 rounded bg-white/90 px-2 py-1 text-center text-[11px] leading-snug text-red-700 shadow">
+          {error}
+        </p>
       )}
     </div>
   );

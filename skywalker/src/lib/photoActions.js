@@ -1,9 +1,8 @@
-// Download, "Save to Photos" and EXIF reading for one gallery item, used by
-// the photo viewer. Files come from another origin (Supabase storage), where
+// Download and "Save to Photos" for one gallery item, used by the photo
+// viewer. Files come from another origin (Supabase storage), where
 // <a download> is ignored, so they're fetched as a Blob first; the last one
-// is kept so Info + Download + Save don't fetch the same file three times.
+// is kept so Download + Save don't fetch the same file twice.
 
-import exifr from "exifr/dist/lite.esm.js";
 import { isDirectVideo } from "./media";
 import { downloadFileName } from "./photoInfo";
 
@@ -73,15 +72,5 @@ export async function saveToPhotos(photo) {
   } catch (err) {
     if (err?.name === "AbortError") return false;
     throw err;
-  }
-}
-
-/** The file's own EXIF (camera settings), or null if it has none or can't be read. */
-export async function readMediaExif(photo) {
-  if (photo?.type === "video" || !photo?.url) return null;
-  try {
-    return (await exifr.parse(await fetchMediaBlob(photo.url))) ?? null;
-  } catch {
-    return null;
   }
 }

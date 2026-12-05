@@ -6,10 +6,10 @@ import { getTripById } from "../../lib/tripStore";
 import { getBlogs } from "../../lib/blogStore";
 import { getPhotos } from "../../lib/photoStore";
 import { getPins } from "../../lib/pinStore";
-import { collectMedia, realCover } from "../../lib/media";
+import { collectMedia, openMediaLabel, realCover } from "../../lib/media";
 import { blogPreview } from "../../lib/blogPreview";
-import { allCompanions, sortStops } from "../../lib/hierarchy";
-import { formatDate, formatDateRange } from "../../lib/dateFilters";
+import { allCompanions, sortPostsByJourney, sortStops } from "../../lib/hierarchy";
+import { formatDateRange } from "../../lib/dateFilters";
 import { countryCodeToFlagEmoji } from "../../lib/countries";
 import { newBlogInTripPath, ticketCode } from "../../lib/tripPass";
 import { useDataChanges } from "../../lib/liveSync";
@@ -35,7 +35,6 @@ const VIEWS = [
 const EMPTY = { trip: null, blogs: [], photos: [], pins: [] };
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
-const postTime = (b) => new Date(b.postDate ?? b.startDate ?? b.date ?? 0).getTime();
 const mediaTime = (m) => new Date(m.timestamp ?? 0).getTime() || 0;
 
 /**
@@ -84,8 +83,8 @@ export default function TripDetail() {
 
   // Published stories in this trip, in the order they happened.
   const posts = useMemo(
-    () => data.blogs.filter((b) => b.tripId === id && b.status === "published").sort((a, b) => postTime(a) - postTime(b)),
-    [data.blogs, id]
+    () => sortPostsByJourney(data.blogs.filter((b) => b.tripId === id && b.status === "published"), trip),
+    [data.blogs, id, trip]
   );
   const snippets = useMemo(() => new Map(posts.map((p) => [p.id, blogPreview(p).text])), [posts]);
 
@@ -94,6 +93,8 @@ export default function TripDetail() {
     () => collectMedia(data.photos, data.blogs).filter((m) => m.tripId === id).sort((a, b) => mediaTime(a) - mediaTime(b)),
     [data.photos, data.blogs, id]
   );
+  // So the viewer's Info can name and link the post a photo belongs to.
+  const blogsById = useMemo(() => new Map(data.blogs.map((b) => [b.id, b])), [data.blogs]);
 
   const setView = (next) => {
     const params = new URLSearchParams(searchParams);
@@ -282,27 +283,31 @@ export default function TripDetail() {
               <motion.button
                 key={item.id}
                 type="button"
-                layoutId={`photo-${item.id}`}
                 className="trip-detail-media-item"
                 onClick={() => setActiveMedia(item)}
-                aria-label={`Open ${item.type === "video" ? "video" : "photo"}${item.locationName ? ` from ${item.locationName}` : ""}`}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                aria-label={openMediaLabel(item)}
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
                 viewport={{ once: true, amount: 0.15 }}
-                transition={{ delay: Math.min(i % 12, 8) * 0.04, duration: 0.45 }}
+                transition={{ delay: Math.min(i % 12, 8) * 0.02, duration: 0.3 }}
               >
                 <MediaView item={item} alt={item.locationName} />
-                <span className="trip-detail-media-label">
-                  {item.locationName}
-                  {item.timestamp && <span className="trip-detail-media-date">{formatDate(item.timestamp, "short")}</span>}
-                </span>
               </motion.button>
             ))}
           </div>
         )}
       </section>
 
-      <AnimatePresence>{activeMedia && <PhotoLightbox photo={activeMedia} onClose={() => setActiveMedia(null)} />}</AnimatePresence>
+      <AnimatePresence>
+        {activeMedia && (
+          <PhotoLightbox
+            photo={{ ...activeMedia, blog: activeMedia.blogId ? blogsById.get(activeMedia.blogId) ?? null : null }}
+            onClose={() => setActiveMedia(null)}
+            photos={media}
+            onNavigate={setActiveMedia}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

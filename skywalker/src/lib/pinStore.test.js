@@ -5,7 +5,8 @@ import { distanceKm } from "./geo";
 vi.mock(import("./supabase"), async (importOriginal) => ({ ...(await importOriginal()), supabase: null }));
 vi.mock(import("./liveSync"), () => ({ notifyDataChanged: () => {} }));
 
-const { autoPinFor, deletePin, getPins, isShownByStop, materializePin, pinsNear } = await import("./pinStore");
+const { autoPinFor, buildStoryPins, createPin, deletePin, getPins, isShownByStop, materializePin, pinPlaceFields, pinsNear } =
+  await import("./pinStore");
 
 // Vitest runs in node: a minimal in-memory localStorage.
 beforeEach(() => {
@@ -202,5 +203,99 @@ describe("materializePin", () => {
     const a = await materializePin(virtualPin(), link);
     const b = await materializePin(virtualPin(), link);
     expect(a.id).not.toBe(b.id);
+  });
+});
+
+describe("pinPlaceFields (drop pin → name it on /globe)", () => {
+  // A 10°×10° "Japan" square around `here`.
+  const JAPAN = {
+    type: "Feature",
+    properties: { ISO_A2: "JP", NAME: "Japan", CONTINENT: "Asia" },
+    geometry: { type: "Polygon", coordinates: [[[130, 30], [140, 30], [140, 40], [130, 40], [130, 30]]] },
+  };
+
+  it("takes the country from the polygon and the city from the reverse-geocoded name", () => {
+    expect(pinPlaceFields(here, "Kyoto, Japan", [JAPAN])).toEqual({ countryCode: "JP", countryName: "Japan", city: "Kyoto" });
+  });
+
+  it("keeps the country without a city for a country-only fallback name", () => {
+    expect(pinPlaceFields(here, "Japan", [JAPAN])).toEqual({ countryCode: "JP", countryName: "Japan", city: "" });
+  });
+
+  it("gives a pin at sea no country and no city", () => {
+    expect(pinPlaceFields({ lat: 20, lng: -40 }, "North Atlantic Ocean", [JAPAN])).toEqual({
+      countryCode: "",
+      countryName: "",
+      city: "",
+    });
+  });
+
+  it("never reads a coordinates label as a city", () => {
+    expect(pinPlaceFields(here, "35.00°N, 135.00°E", [])).toEqual({ countryCode: "", countryName: "", city: "" });
+  });
+
+  it("copes with no name and no country polygons yet", () => {
+    expect(pinPlaceFields(here, null, [])).toEqual({ countryCode: "", countryName: "", city: "" });
+  });
+
+  it("round-trips through createPin, so the pin is placed by the globe's place filter", async () => {
+    const created = await createPin({ ...here, title: "Best pho", placeName: "Kyoto, Japan", ...pinPlaceFields(here, "Kyoto, Japan", [JAPAN]) });
+    const [stored] = await getPins();
+    expect(stored).toEqual(created);
+    expect(stored).toMatchObject({ placeName: "Kyoto, Japan", countryCode: "JP", countryName: "Japan", city: "Kyoto" });
+  });
+
+  it("gives a pin materialized from an unpinned post that post's country and city", async () => {
+    const blog = {
+      id: "place-fields-post",
+      title: "Kyoto",
+      status: "published",
+      countryCode: "JP",
+      countryName: "Japan",
+      city: "Kyoto",
+      location: { name: "Kyoto, Japan", ...here },
+    };
+    const [story] = buildStoryPins([], [blog]);
+    const created = await materializePin(story, async () => {});
+    expect(created).toMatchObject({ countryCode: "JP", countryName: "Japan", city: "Kyoto" });
+  });
+});
+
+describe("deletePin (mock mode)", () => {
+  const read = (key) => JSON.parse(localStorage.getItem(key) ?? "[]");
+  const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+  it("unfiles its posts and photos, drops its trips, and a post with coordinates comes back as a virtual pin", async () => {
+    const { MOCK_KEYS } = await import("./mockCascades");
+    const doomed = await createPin({ ...here, title: "Kyoto" });
+    const other = await createPin({ lat: 10, lng: 10, title: "Elsewhere" });
+    write(MOCK_KEYS.trips, [
+      { id: "t1", locationId: doomed.id },
+      { id: "t2", locationId: other.id },
+    ]);
+    const post = (id, extra) => ({ id, status: "published", location: { name: id, ...here }, ...extra });
+    write(MOCK_KEYS.blogs, [
+      post("loose", { pinId: doomed.id, tripId: null }),
+      post("in-trip", { pinId: doomed.id, tripId: "t1" }),
+      { id: "no-coords", status: "published", pinId: doomed.id, tripId: null },
+      post("kept", { pinId: other.id, tripId: "t2" }),
+    ]);
+    write(MOCK_KEYS.photos, [{ id: "p1", blogId: "in-trip", tripId: "t1", pinId: doomed.id }]);
+
+    await deletePin(doomed.id);
+
+    const pinsLeft = await getPins();
+    expect(pinsLeft.map((p) => p.id)).toEqual([other.id]);
+    expect(read(MOCK_KEYS.trips).map((t) => t.id)).toEqual(["t2"]);
+    const blogs = read(MOCK_KEYS.blogs);
+    for (const id of ["loose", "in-trip", "no-coords"]) {
+      expect(blogs.find((b) => b.id === id)).toMatchObject({ pinId: null, tripId: null });
+    }
+    expect(blogs.find((b) => b.id === "kept")).toMatchObject({ pinId: other.id, tripId: "t2" });
+    expect(read(MOCK_KEYS.photos)[0]).toMatchObject({ pinId: null, tripId: null, blogId: "in-trip" });
+
+    const storyPins = buildStoryPins(pinsLeft, blogs, () => true, { trips: read(MOCK_KEYS.trips) });
+    expect(storyPins.filter((p) => p.virtual).map((p) => p.blogId).sort()).toEqual(["in-trip", "loose"]);
+    expect(storyPins.find((p) => p.id === other.id).posts.map((b) => b.id)).toEqual(["kept"]);
   });
 });

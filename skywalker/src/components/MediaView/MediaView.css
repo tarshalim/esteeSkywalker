@@ -14,14 +14,23 @@
   border: 0;
 }
 
+/* Full-screen viewer: the space it's given, whole video, never cropped. */
 .media-view--full {
-  aspect-ratio: 16 / 9;
-  max-height: 70vh;
-  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .media-view--full video {
   object-fit: contain;
+}
+
+/* Embeds have no intrinsic size: the largest 16:9 box that fits the
+   viewer's stage (a size container). */
+.media-view--full iframe {
+  width: min(100%, 100cqh * 16 / 9);
+  height: auto;
+  aspect-ratio: 16 / 9;
 }
 
 .media-view-placeholder {

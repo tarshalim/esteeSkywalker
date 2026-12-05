@@ -76,14 +76,20 @@ export default function TripDialog({
       if (!invalid) setStep(1);
       return;
     }
-    const invalid = validateTrip(draft);
+    // The plain edit form without the stop builder can't show which stop is in the way.
+    const invalid = validateTrip(draft, { stopsHidden: !creating && !addStop && !itinerary });
     if (invalid) return setError(invalid);
     run("save", () => onSave(draft));
   };
 
   const handleDelete = () => {
-    const count = (trip.posts?.length ?? 0) + (trip.photos?.length ?? 0);
-    const detail = count > 0 ? ` Its ${count} post${count === 1 ? "" : "s"}/photos stay, just no longer in this trip.` : "";
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const parts = [
+      trip.posts?.length && plural(trip.posts.length, "post"),
+      trip.photos?.length && plural(trip.photos.length, "photo"),
+    ].filter(Boolean);
+    const total = (trip.posts?.length ?? 0) + (trip.photos?.length ?? 0);
+    const detail = total > 0 ? ` Its ${parts.join(" and ")} ${total === 1 ? "stays" : "stay"}, just no longer in this trip.` : "";
     if (window.confirm(`Delete “${trip.title}”?${detail}`)) run("delete", onDelete);
   };
 

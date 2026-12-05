@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import MediaView from "../MediaView/MediaView";
+import { openMediaLabel } from "../../lib/media";
 import "./PhotoGallery.css";
 
 // Narrow band near the top of the scroll container: the photo whose card
@@ -64,22 +64,13 @@ export default function PhotoGallery({
               onMouseLeave={() => onPhotoHover?.(null)}
             >
               <button
+                type="button"
                 className="photo-gallery-item-button"
                 onClick={() => onPhotoClick(photo)}
-                title={photo.locationName}
+                aria-label={openMediaLabel(photo)}
               >
                 <MediaView item={photo} alt={photo.locationName} />
-                <span className="photo-gallery-item-label">{photo.locationName}</span>
               </button>
-              {photo.blog && (
-                <Link
-                  to={`/blogs/${photo.blog.id}`}
-                  className="photo-gallery-item-blog-badge"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  View Blog Post →
-                </Link>
-              )}
             </div>
           ))}
         </div>

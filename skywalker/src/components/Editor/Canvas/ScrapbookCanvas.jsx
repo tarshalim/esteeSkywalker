@@ -7,14 +7,18 @@ import ElementToolbar from "./ElementToolbar";
 import AddMenu from "./AddMenu";
 import PaperPicker from "./PaperPicker";
 import AudioSourceModal from "./AudioSourceModal";
+import DrawingPad from "./DrawingPad";
 import CollageTemplatePicker from "./CollageTemplatePicker";
 import LibraryGrid from "./LibraryGrid";
+import ScrapbookRecommendationSidebar from "./ScrapbookRecommendationSidebar";
+import { canvasStoryText } from "../../../lib/assetRecommender";
 import { CONTENT_BY_KIND } from "./elementRegistry";
 import { clientToCanvasPoint, useFitZoom } from "./useFitZoom";
 import {
   DEFAULT_THEME,
   canvasHeight,
   createCollageElement,
+  createDrawingElement,
   createImageElement,
   createSectionElement,
   createTextElement,
@@ -23,6 +27,7 @@ import {
   fileMediaType,
   hasEditMode,
   placeOn,
+  redrawPatch,
 } from "../../../lib/canvasElements";
 import { sectionWidth } from "../../../lib/canvasSections";
 import { photosUploadedPatch } from "../../../lib/collage";
@@ -63,8 +68,12 @@ const DOCK_HINT = "Drop to place inside";
  * empty paper opens an add-menu at that spot, selecting an element floats a
  * toolbar above it, and page-level controls (paper, undo/redo) live in a
  * small dock pinned to the bottom of the viewport.
+ *
+ * `story` ({ title, vibes: vibe labels, date }) feeds the "suggested for this
+ * story" row at the top of the elements drawer; a suggested template goes to
+ * `onApplyTemplate`, which owns replacing the page.
  */
-export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
+export default function ScrapbookCanvas({ onError, onMediaMetadata, story, onApplyTemplate }) {
   const { doc, ui, canUndo, canRedo, actions } = useCanvas();
   const frameRef = useRef(null);
   const pageRef = useRef(null);
@@ -79,6 +88,8 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
   const [dockHint, setDockHint] = useState(null); // { id, label }: element whose empty slot a drag or file drop would fill
   const [liveDrag, setLiveDrag] = useState(null); // { id, patch } while a host with overlays is being transformed
   const [audioTargetId, setAudioTargetId] = useState(null);
+  // The drawing pad: { point } to draw a new sticker there, or { id } to change an existing drawing.
+  const [drawing, setDrawing] = useState(null);
   const [collagePoint, setCollagePoint] = useState(null); // canvas point a new collage goes, while its template gallery is open
   const [uploads, setUploads] = useState(0);
   const [contextMenu, setContextMenu] = useState(null); // { id, clientPoint } while an element's right-click menu is open
@@ -103,6 +114,12 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
   // The menu belongs to the selected element; it goes away if that changes (undo, delete, click elsewhere).
   const menuOpen = contextMenu && contextMenu.id === selected?.id;
   const audioTarget = doc.elements.find((el) => el.id === audioTargetId) ?? null;
+  const drawingTarget = drawing?.id ? byId.get(drawing.id) ?? null : null;
+  // Undo or delete while the pad is open on an existing drawing: there's nothing left to save into.
+  const drawingOpen = Boolean(drawing && (!drawing.id || drawingTarget));
+  useEffect(() => {
+    if (drawing && !drawingOpen) setDrawing(null);
+  }, [drawing, drawingOpen]);
   const toCanvasPoint = (cx, cy) => clientToCanvasPoint(pageRef.current, zoom, cx, cy);
 
   // One hidden <input type=file> serves every "add/replace media" button.
@@ -195,7 +212,17 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
       section.y = Math.round(Math.max(menu.point.y - 24, 0));
       setMenu(null);
       actions.addSection(section);
+    } else if (kind === "drawing") {
+      setDrawing({ point: menu.point });
+      setMenu(null);
     } else addBasic(kind, place);
+  };
+
+  /** The pad saved: a new sticker goes where the add-menu was opened; an edited one keeps its place and scale (one undo step). */
+  const saveDrawing = (result) => {
+    if (drawingTarget) actions.updateElement(drawingTarget.id, redrawPatch(drawingTarget, result));
+    else if (drawing?.point) place(createDrawingElement(result), undefined, drawing.point);
+    setDrawing(null);
   };
 
   /**
@@ -252,6 +279,13 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
     const jitter = () => (Math.random() - 0.5) * STAMP_JITTER;
     const point = host ? { x: host.x + host.width / 2 + jitter(), y: host.y + host.height / 2 + jitter() } : visibleCenter();
     place(item.create(), undefined, point);
+  };
+
+  /** A suggestion applies by what it is: a piece is stamped, a texture becomes the paper, a template replaces the page. */
+  const pickSuggestion = (asset) => {
+    if (asset.item) stampLibraryItem(asset.item);
+    else if (asset.paperStyle) actions.setPaper({ style: asset.paperStyle });
+    else if (asset.template) onApplyTemplate?.(asset.template);
   };
 
   const openElements = (collageId = null) => {
@@ -323,7 +357,7 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (menuOpen) return; // the menu handles its own keys (and Escape closes it)
+      if (menuOpen || drawingOpen) return; // the menu and the drawing pad handle their own keys
       const t = e.target;
       const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       const mod = e.ctrlKey || e.metaKey;
@@ -375,7 +409,7 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ui, doc, actions, menuOpen]);
+  }, [ui, doc, actions, menuOpen, drawingOpen]);
 
   return (
     <div ref={frameRef} className="w-full">
@@ -453,6 +487,7 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
           onRequestSource={setAudioTargetId}
           onOpenElements={openElements}
           onAddInside={addInside}
+          onEditDrawing={(id) => setDrawing({ id })}
           elementsOpen={dock === "elements" && elementsTargetId === selected.id}
           layers={layers}
           openPanel={panelRequest?.id === selected.id ? panelRequest : null}
@@ -506,7 +541,16 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
                   <X size={15} />
                 </button>
               </div>
-              <LibraryGrid sections={DECORATION_LIBRARY} onPick={stampLibraryItem} maxHeight="min(42vh,360px)" />
+              <div className="mb-2 border-b border-slate-700/80 pb-2">
+                <ScrapbookRecommendationSidebar
+                  blogText={canvasStoryText(doc)}
+                  title={story?.title}
+                  vibes={story?.vibes}
+                  date={story?.date}
+                  onPick={pickSuggestion}
+                />
+              </div>
+              <LibraryGrid sections={DECORATION_LIBRARY} onPick={stampLibraryItem} maxHeight="min(30vh,280px)" />
             </div>
           )}
           <div className="flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/90 p-1 text-slate-200 shadow-xl backdrop-blur-md">
@@ -548,6 +592,10 @@ export default function ScrapbookCanvas({ onError, onMediaMetadata }) {
           </div>
         </div>,
         document.body
+      )}
+
+      {drawingOpen && (
+        <DrawingPad key={drawing.id ?? "new"} initialStrokes={drawingTarget?.strokes} onSave={saveDrawing} onClose={() => setDrawing(null)} />
       )}
 
       {audioTarget &&

@@ -45,50 +45,23 @@
   cursor: pointer;
 }
 
+/* Same as the photo map grid: square tiles, 3px gaps, no captions. */
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 3px;
   margin-top: 1.5rem;
 }
 
-.gallery-item-flag {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 999px;
-  border: none;
-  background: rgba(15, 23, 42, 0.55);
-  font-size: 1rem;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 2;
-}
-.gallery-item-flag:hover {
-  background: rgba(15, 23, 42, 0.8);
-}
-
-.gallery-item-date {
-  display: block;
-  font-size: 0.68rem;
-  opacity: 0.85;
-  margin-top: 0.1rem;
-}
-
-
 .gallery-item {
   position: relative;
-  border-radius: 1rem;
+  display: block;
+  padding: 0;
+  aspect-ratio: 1;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border: 2px solid var(--border);
+  border: none;
   cursor: pointer;
-  background: var(--bg-elevated);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 .gallery-item img,
@@ -96,29 +69,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s ease;
   display: block;
 }
 
-.gallery-item:hover img,
-.gallery-item:hover video {
-  transform: scale(1.08);
-}
-
-.gallery-item:hover {
-  border-color: var(--yellow);
-}
-
-.gallery-item-label {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0.6rem 0.75rem;
-  font-size: 0.78rem;
-  text-align: left;
-  color: white;
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.8), transparent);
+.gallery-item:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
 }
 
 @media (max-width: 640px) {
@@ -132,20 +88,9 @@
     min-height: 44px;
     padding: 0.55rem 1.4rem;
   }
-  /* Two columns instead of one giant tile per row. */
+  /* Three across, like a phone's photo grid. */
   .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 1rem;
-  }
-  .gallery-item {
-    border-radius: 0.75rem;
-  }
-  .gallery-item-label {
-    padding: 0.45rem 0.55rem;
-    font-size: 0.72rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }

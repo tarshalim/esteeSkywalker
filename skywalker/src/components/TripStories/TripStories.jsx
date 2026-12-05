@@ -9,7 +9,7 @@ import { collectMedia, realCover } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
 import { getPins } from "../../lib/pinStore";
 import { getPhotos } from "../../lib/photoStore";
-import { allCompanions, routeLabel, sortStops } from "../../lib/hierarchy";
+import { allCompanions, routeLabel, sortPostsByJourney, sortStops } from "../../lib/hierarchy";
 import { useDataChanges } from "../../lib/liveSync";
 import { useAuth } from "../../lib/auth";
 import { useAsync } from "../../hooks/useAsync";
@@ -46,8 +46,6 @@ const tripYears = (trip) => {
   return years;
 };
 const tripStart = (trip) => trip.startDate;
-
-const postTime = (b) => new Date(b.postDate ?? b.startDate ?? b.date ?? 0).getTime();
 
 /** Fan position for slip `i` of `n`: -1 (left) … 0 … 1 (right). */
 const fanOffset = (i, n) => (n === 1 ? 0 : (i / (n - 1)) * 2 - 1);
@@ -112,6 +110,7 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
     return map;
   }, [photos, blogs]);
 
+  // Newest first: the exact reverse of the trip page's trail.
   const postsByTrip = useMemo(() => {
     const map = new Map();
     for (const b of blogs) {
@@ -119,9 +118,10 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
       if (!map.has(b.tripId)) map.set(b.tripId, []);
       map.get(b.tripId).push(b);
     }
-    for (const list of map.values()) list.sort((a, b) => postTime(b) - postTime(a));
+    const tripsById = new Map(trips.map((t) => [t.id, t]));
+    for (const [tripId, list] of map) map.set(tripId, sortPostsByJourney(list, tripsById.get(tripId)).reverse());
     return map;
-  }, [blogs]);
+  }, [blogs, trips]);
 
   const destinationOf = useCallback(
     (trip) => {
@@ -300,8 +300,8 @@ function PassItinerary({ stops, posts, tripTitle, addBlogHref }) {
     );
   }
 
-  // No stops: walk the trip's stories oldest-first, as journey entries.
-  const journey = [...posts].sort((a, b) => postTime(a) - postTime(b));
+  // No stops: walk the trip's stories oldest-first (`posts` is newest-first), as journey entries.
+  const journey = [...posts].reverse();
   const shown = expanded ? journey : journey.slice(0, MAX_PASS_STOPS);
   const hidden = journey.length - MAX_PASS_STOPS;
   return (
@@ -420,6 +420,21 @@ function TripEnvelope({ trip, posts, photoCount, destination, canEdit, deleting,
   // Tabbing out of an open envelope closes it too.
   const onBlur = (e) => {
     if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  };
+
+  // Opened by a tap or the keyboard, the slips fan up above the pass: if that
+  // would put them under the fixed TopNav (a pass near the top of a phone
+  // screen), scroll the page so the fan sits just below the nav. Hover-opens
+  // never scroll, so the page doesn't move under a mouse.
+  const revealSlips = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    const scroller = el.closest(".landing-page") ?? document.scrollingElement;
+    const navRoom = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+    const fanRoom = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    if (el.getBoundingClientRect().top - fanRoom < navRoom) {
+      el.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    }
   };
 
   // A mouse hover fans the slips out (touch has no hover, so it relies on the click below).
@@ -555,7 +570,11 @@ function TripEnvelope({ trip, posts, photoCount, destination, canEdit, deleting,
               <button
                 type="button"
                 className="trip-pass-field trip-pass-toggle"
-                onClick={() => setOpen((o) => !o)}
+                onClick={() => {
+                  // With a mouse, hover has already opened it, so this only runs for taps and keys.
+                  if (!open) revealSlips();
+                  setOpen((o) => !o);
+                }}
                 aria-expanded={open}
                 aria-controls={slipsId}
                 title={open ? "Tuck stories away" : "Peek at stories"}

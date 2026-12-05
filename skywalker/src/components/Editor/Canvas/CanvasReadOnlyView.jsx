@@ -7,7 +7,7 @@ import { paintOrder } from "../../../lib/canvasGroups";
 
 // Purely decorative kinds let clicks fall through to the photo or text they
 // overlap, so a sticker on a photo doesn't steal clicks meant for the photo.
-const PASSTHROUGH_KINDS = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STICKER, ELEMENT_KIND.DECOR, ELEMENT_KIND.SECTION]);
+const PASSTHROUGH_KINDS = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STICKER, ELEMENT_KIND.DECOR, ELEMENT_KIND.SECTION, ELEMENT_KIND.DRAWING]);
 
 /**
  * Published rendering of a canvas doc: same renderers as the editor, no chrome, scaled to fit.

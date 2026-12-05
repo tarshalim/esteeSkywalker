@@ -1,47 +1,74 @@
-import { useEffect, useMemo, useState } from "react";
-import { cameraSettingRows, storedInfoRows } from "../../lib/photoInfo";
-import { readMediaExif } from "../../lib/photoActions";
+import { lazy, Suspense, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { X } from "lucide-react";
+import { photoDetails } from "../../lib/photoInfo";
+
+// MapLibre is its own chunk: pages only download it once Info is opened.
+const PhotoInfoMap = lazy(() => import("./PhotoInfoMap"));
 
 /**
- * Details of one photo: what was stored at upload (date, time, place,
- * camera, size…), then camera settings read from the file's own EXIF,
- * fetched only once the panel is open.
+ * One photo's details: title, its post, date, place, a small map of the
+ * published (rounded) location, source, and caption/tags when it has them.
+ * A side panel on wide screens and a bottom sheet on phones (CSS decides).
  */
-export default function PhotoInfoPanel({ photo, id }) {
-  const stored = useMemo(() => storedInfoRows(photo), [photo]);
-  // { url, rows } so a late answer for the previous photo is ignored.
-  const [exif, setExif] = useState({ url: null, rows: [] });
-  const loading = photo.type !== "video" && exif.url !== photo.url;
-
-  // Keyed on the file, not the object: callers rebuild `photo` on re-render.
-  const { url, type } = photo;
-  useEffect(() => {
-    let cancelled = false;
-    readMediaExif({ url, type }).then((raw) => {
-      if (!cancelled) setExif({ url, rows: cameraSettingRows(raw) });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [url, type]);
-
-  const rows = [...stored, ...(loading ? [] : exif.rows)];
+export default function PhotoInfoPanel({ photo, id, onClose }) {
+  const d = useMemo(() => photoDetails(photo), [photo]);
 
   return (
-    <section id={id} className="photo-lightbox-info" aria-label="Photo details">
-      {rows.length > 0 ? (
-        <dl>
-          {rows.map((row) => (
-            <div key={row.label} className="photo-lightbox-info-row">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
+    <aside id={id} className="photo-viewer-info" aria-labelledby={`${id}-title`}>
+      <div className="photo-viewer-info-head">
+        <span className="photo-viewer-info-grip" aria-hidden="true" />
+        <h2 className="photo-viewer-info-label">Info</h2>
+        <button type="button" className="photo-viewer-icon" onClick={onClose} aria-label="Close info">
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="photo-viewer-info-body">
+        <p id={`${id}-title`} className="photo-viewer-info-title">
+          {d.title}
+        </p>
+        {d.blogId && (
+          <Link to={`/blogs/${d.blogId}`} className="photo-viewer-info-link">
+            View blog post
+          </Link>
+        )}
+        {d.caption && <p className="photo-viewer-info-caption">{d.caption}</p>}
+
+        <dl className="photo-viewer-info-rows">
+          {d.date && (
+            <div>
+              <dt>Date</dt>
+              <dd>{d.date}</dd>
             </div>
-          ))}
+          )}
+          {d.place && (
+            <div>
+              <dt>Place</dt>
+              <dd>{d.place}</dd>
+            </div>
+          )}
         </dl>
-      ) : (
-        !loading && <p className="photo-lightbox-info-empty">No details saved for this photo.</p>
-      )}
-      {loading && <p className="photo-lightbox-info-empty">Reading camera settings…</p>}
-    </section>
+
+        {d.point && (
+          <Suspense fallback={<div className="photo-viewer-map" aria-hidden="true" />}>
+            <PhotoInfoMap point={d.point} label={d.place || d.title} />
+          </Suspense>
+        )}
+
+        <dl className="photo-viewer-info-rows">
+          <div>
+            <dt>Source</dt>
+            <dd>{d.source}</dd>
+          </div>
+          {d.tags.length > 0 && (
+            <div>
+              <dt>Tags</dt>
+              <dd>{d.tags.join(", ")}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </aside>
   );
 }

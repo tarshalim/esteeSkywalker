@@ -104,6 +104,22 @@ describe("cascadeTripDelete", () => {
     expect(byId("blogs").b1).toEqual({ id: "b1", tripId: null, pinId: "pin1" });
     expect(byId("photos").p1).toEqual({ id: "p1", tripId: null, pinId: "pin1" });
   });
+
+  it("puts a photo attached to a post outside the trip at the post's location", () => {
+    put("blogs", [
+      { id: "in", tripId: "t1", pinId: "pin1" },
+      { id: "out", tripId: null, pinId: "pin2" },
+    ]);
+    put("photos", [
+      { id: "p-in", blogId: "in", tripId: "t1", pinId: "pin1" },
+      { id: "p-out", blogId: "out", tripId: "t1", pinId: "pin1" },
+      { id: "p-other", blogId: "out", tripId: "t9", pinId: "pin9" },
+    ]);
+    cascadeTripDelete("t1");
+    expect(byId("photos")["p-in"]).toMatchObject({ tripId: null, pinId: "pin1" });
+    expect(byId("photos")["p-out"]).toMatchObject({ tripId: null, pinId: "pin2" });
+    expect(byId("photos")["p-other"]).toMatchObject({ tripId: "t9", pinId: "pin9" });
+  });
 });
 
 describe("cascadePinDelete", () => {

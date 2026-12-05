@@ -46,6 +46,29 @@ describe("fileToUrl", () => {
     await fileToUrl(clip);
     expect(fake.uploaded[0].body).toBe(clip);
   });
+
+  // Over the media bucket's 50 MB file_size_limit: refused before any bytes are sent.
+  const oversized = (name, type) => {
+    const file = new File([new Uint8Array(1)], name, { type });
+    Object.defineProperty(file, "size", { value: 60 * 1024 * 1024 });
+    return file;
+  };
+
+  it("refuses an oversize video with its size and a clip hint", async () => {
+    await expect(fileToUrl(oversized("clip.mov", ""))).rejects.toThrow(/^Videos must be 50\.0 MB or smaller — this one is 60\.0 MB\. Try a shorter/);
+    expect(fake.uploaded).toEqual([]);
+  });
+
+  it("gives an oversize photo or audio file a hint that fits it", async () => {
+    await expect(fileToUrl(oversized("pano.jpg", "image/jpeg"))).rejects.toThrow("Files must be 50.0 MB or smaller — this one is 60.0 MB. Try exporting a smaller copy.");
+    await expect(fileToUrl(oversized("mix.wav", "audio/wav"))).rejects.toThrow(/this one is 60\.0 MB\.$/);
+    expect(fake.uploaded).toEqual([]);
+  });
+
+  it("refuses a video format browsers can't play", async () => {
+    await expect(fileToUrl(new File([new Uint8Array(1)], "clip.avi", { type: "video/x-msvideo" }))).rejects.toThrow(/use MP4, WebM or MOV/);
+    expect(fake.uploaded).toEqual([]);
+  });
 });
 
 const url = (path) => `https://x.supabase.co/storage/v1/object/public/media/${path}`;

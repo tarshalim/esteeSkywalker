@@ -819,6 +819,13 @@ export default function BlogEditor() {
     }
   };
 
+  // What the canvas's "suggested for this story" row reads; vibes go as labels, since they're what the words match.
+  const canvasStory = {
+    title,
+    vibes: vibes.map((id) => vibeList.find((v) => v.id === id)?.label).filter(Boolean),
+    date: startDate,
+  };
+
   const handleApplyTemplate = (tpl) => {
     if (
       canvasDocRef.current.elements.length > 0 &&
@@ -1068,7 +1075,12 @@ export default function BlogEditor() {
 
         <div className="editor-scrapbook" data-tour="editor-scrapbook">
           <CanvasProvider key={canvasSeed.key} initialDoc={canvasSeed.doc} onDocChange={handleCanvasChange}>
-            <ScrapbookCanvas onError={showToast} onMediaMetadata={handleMediaMetadata} />
+            <ScrapbookCanvas
+              onError={showToast}
+              onMediaMetadata={handleMediaMetadata}
+              story={canvasStory}
+              onApplyTemplate={handleApplyTemplate}
+            />
           </CanvasProvider>
         </div>
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, Clapperboard, ImagePlus, LayoutGrid, RectangleHorizontal, Sparkles, Type } from "lucide-react";
+import { ChevronLeft, Clapperboard, ImagePlus, LayoutGrid, PenTool, RectangleHorizontal, Sparkles, Type } from "lucide-react";
 import FloatingPanel from "./FloatingPanel";
 import LibraryGrid from "./LibraryGrid";
 import { SCRAPBOOK_LIBRARY } from "../../../lib/scrapbookLibrary";
@@ -12,6 +12,8 @@ const QUICK_ACTIONS = [
   { id: "collage", label: "Photo collage", icon: LayoutGrid },
   // A colored/textured backdrop that text, photos and clips can sit inside.
   { id: "section", label: "Section box", icon: RectangleHorizontal },
+  // Opens the drawing pad; the sticker is placed here once it's saved.
+  { id: "drawing", label: "Drawing", icon: PenTool },
   { id: "scrapbook", label: "Scrapbook element", icon: Sparkles },
 ];
 

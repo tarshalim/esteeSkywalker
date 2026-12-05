@@ -23,6 +23,7 @@ export const ELEMENT_KIND = {
   DECOR: "decor", // washi tape, stamps, seals, clips, pins, location badges
   COLLAGE: "collage", // multi-photo grid/masonry; layout + items live in `collage` (lib/collage.js)
   SECTION: "section", // colored/textured backdrop box that carries text, photos and clips (lib/canvasSections.js)
+  DRAWING: "drawing", // hand-drawn sticker: a transparent PNG plus the strokes it was drawn from (lib/drawings.js)
 };
 
 export const DEFAULT_CANVAS_SIZE = { width: 794, height: 1123 }; // A4 @ 96dpi
@@ -331,6 +332,49 @@ export function createDecorElement(decorId, pos = {}) {
     ...textDefaults,
     ...pos,
   });
+}
+
+// --- Hand-drawn stickers ---------------------------------------------------
+
+const MAX_DRAWING_SIZE = 420; // px on the page; a doodle smaller than this keeps its drawn size
+
+/**
+ * A drawing sticker from the drawing pad's export: `src` is its PNG, `inkWidth`
+ * × `inkHeight` the cropped size in pad px, and `strokes` what it was drawn
+ * from (kept so it can be opened again and changed).
+ */
+export function createDrawingElement({ src, strokes, inkWidth, inkHeight }, pos = {}) {
+  const scale = Math.min(1, MAX_DRAWING_SIZE / Math.max(inkWidth, inkHeight));
+  return base(ELEMENT_KIND.DRAWING, {
+    width: Math.max(24, Math.round(inkWidth * scale)),
+    height: Math.max(24, Math.round(inkHeight * scale)),
+    src,
+    strokes,
+    inkWidth,
+    inkHeight,
+    dropShadow: false,
+    ...pos,
+  });
+}
+
+/**
+ * Patch for a drawing that was opened again and changed: the new picture at
+ * the scale the old one was shown at, centred where the old one was.
+ */
+export function redrawPatch(element, { src, strokes, inkWidth, inkHeight }) {
+  const scale = element.inkWidth > 0 ? element.width / element.inkWidth : 1;
+  const width = Math.max(24, Math.round(inkWidth * scale));
+  const height = Math.max(24, Math.round(inkHeight * scale));
+  return {
+    src,
+    strokes,
+    inkWidth,
+    inkHeight,
+    width,
+    height,
+    x: Math.round(element.x + (element.width - width) / 2),
+    y: Math.round(element.y + (element.height - height) / 2),
+  };
 }
 
 /** Patch for elements with a `mediaSrc` slot (notes, polaroids) after an upload. */

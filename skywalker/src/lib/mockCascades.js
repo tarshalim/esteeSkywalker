@@ -58,15 +58,22 @@ export function cascadeBlogDelete(blogId) {
  * A post moved to another trip (or out of one): photos attached to it follow
  * (cascade_blog_trip), and sync_gallery_item_hierarchy then places them at
  * the new trip's location, or at the post's own location when there's no trip.
+ * A post outside any trip that moves to another location (attached to or
+ * removed from a pin) takes its trip-less photos along too.
  * @returns {string[]} changed tables
  */
 export function cascadeBlogTrip(prev, next) {
   const tripId = next.tripId ?? null;
-  if ((prev.tripId ?? null) === tripId) return [];
+  const pinId = next.pinId ?? null;
+  if ((prev.tripId ?? null) === tripId) {
+    if (tripId || (prev.pinId ?? null) === pinId) return [];
+    return tablesFrom({
+      gallery_items: patchWhere(MOCK_KEYS.photos, (p) => p.blogId === next.id && !p.tripId, { pinId }),
+    });
+  }
   const trip = tripId ? readJSON(MOCK_KEYS.trips, []).find((t) => t.id === tripId) : null;
-  const pinId = trip?.locationId ?? next.pinId ?? null;
   return tablesFrom({
-    gallery_items: patchWhere(MOCK_KEYS.photos, (p) => p.blogId === next.id, { tripId, pinId }),
+    gallery_items: patchWhere(MOCK_KEYS.photos, (p) => p.blogId === next.id, { tripId, pinId: trip?.locationId ?? pinId }),
   });
 }
 
@@ -85,14 +92,23 @@ export function cascadeTripLocation(tripId, locationId) {
 
 /**
  * A trip was deleted: its posts and photos stay, unfiled from it
- * (blogs.trip_id / gallery_items.trip_id ON DELETE SET NULL; their location stays).
+ * (blogs.trip_id / gallery_items.trip_id ON DELETE SET NULL). Posts and
+ * loose photos keep their location. A photo attached to a post ends up
+ * outside any trip, so sync_gallery_item_hierarchy places it at its post's
+ * location; that only differs from the trip's pin when the post itself
+ * wasn't in the trip.
  * @returns {string[]} changed tables
  */
 export function cascadeTripDelete(tripId) {
   const inTrip = (item) => item.tripId === tripId;
+  const blogs = patchWhere(MOCK_KEYS.blogs, inTrip, { tripId: null });
+  const posts = new Map(readJSON(MOCK_KEYS.blogs, []).map((b) => [b.id, b]));
   return tablesFrom({
-    blogs: patchWhere(MOCK_KEYS.blogs, inTrip, { tripId: null }),
-    gallery_items: patchWhere(MOCK_KEYS.photos, inTrip, { tripId: null }),
+    blogs,
+    gallery_items: patchWhere(MOCK_KEYS.photos, inTrip, (photo) => {
+      const post = photo.blogId ? posts.get(photo.blogId) : null;
+      return { tripId: null, ...(post && { pinId: post.pinId ?? null }) };
+    }),
   });
 }
 

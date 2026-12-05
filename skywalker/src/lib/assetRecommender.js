@@ -197,7 +197,7 @@ export function recommendAssets({ title = "", text = "", vibes = [], date, limit
 }
 
 /** Northern-hemisphere season of an ISO date, or "" if there's no date. */
-export function seasonOf(date) {
+function seasonOf(date) {
   const month = date ? new Date(date).getMonth() : NaN;
   if (Number.isNaN(month)) return "";
   return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][month];

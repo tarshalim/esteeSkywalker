@@ -9,6 +9,11 @@ export function isVideoFile(file) {
   return /\.(mp4|m4v|mov|webm)$/i.test(file?.name ?? "");
 }
 
+/** True for a photo or clip the uploader takes, including clips whose picker left `type` empty. */
+export function isUploadableMedia(file) {
+  return /^(image|video)\//.test(file?.type ?? "") || isVideoFile(file);
+}
+
 /** "Canon EOS R6" from Make "Canon" + Model "Canon EOS R6" (models often repeat the make). */
 function cameraLabel(make, model) {
   const mk = typeof make === "string" ? make.trim() : "";

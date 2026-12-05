@@ -1,17 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, ImageDown, Info, LoaderCircle } from "lucide-react";
 import { canSaveToPhotos, downloadMedia, isSavable, saveToPhotos } from "../../lib/photoActions";
 
 /**
- * The viewer's action bar: Info (toggles the details panel), Download (the
- * original file), and on phones Save to Photos (the system share sheet).
- * Keyed by photo in the parent, so status resets on every photo.
+ * The viewer's top-right icons: Save to Photos (phones: the system share
+ * sheet), Download (the original file) and Info (toggles the details
+ * panel). Keyed by photo in the parent, so status resets on every photo.
  */
 export default function PhotoLightboxActions({ photo, infoOpen, onToggleInfo, infoId }) {
   const [busy, setBusy] = useState(null); // "download" | "save" | null
   const [status, setStatus] = useState("");
   const [showSave] = useState(canSaveToPhotos);
   const savable = isSavable(photo);
+
+  // The status is a brief note over the photo, not a permanent row.
+  useEffect(() => {
+    if (!status) return undefined;
+    const t = setTimeout(() => setStatus(""), 4000);
+    return () => clearTimeout(t);
+  }, [status]);
 
   const run = async (kind, action) => {
     setBusy(kind);
@@ -26,25 +33,29 @@ export default function PhotoLightboxActions({ photo, infoOpen, onToggleInfo, in
     }
   };
 
-  const spinner = <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />;
+  const spinner = <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />;
 
   return (
-    <div className="photo-lightbox-actions">
-      <button
-        type="button"
-        className={`photo-lightbox-action${infoOpen ? " is-active" : ""}`}
-        onClick={onToggleInfo}
-        aria-expanded={infoOpen}
-        aria-controls={infoId}
-      >
-        <Info size={16} aria-hidden="true" />
-        Info
-      </button>
+    <div className="photo-viewer-actions">
+      {savable && showSave && (
+        <button
+          type="button"
+          className="photo-viewer-icon photo-viewer-chrome"
+          disabled={busy !== null}
+          aria-label="Save to Photos"
+          title="Save to Photos"
+          onClick={() => run("save", async () => ((await saveToPhotos(photo)) ? "Shared. Pick “Save Image” to add it to Photos." : ""))}
+        >
+          {busy === "save" ? spinner : <ImageDown size={20} aria-hidden="true" />}
+        </button>
+      )}
       {savable && (
         <button
           type="button"
-          className="photo-lightbox-action"
+          className="photo-viewer-icon photo-viewer-chrome"
           disabled={busy !== null}
+          aria-label="Download"
+          title="Download"
           onClick={() =>
             run("download", async () => {
               await downloadMedia(photo);
@@ -52,22 +63,21 @@ export default function PhotoLightboxActions({ photo, infoOpen, onToggleInfo, in
             })
           }
         >
-          {busy === "download" ? spinner : <Download size={16} aria-hidden="true" />}
-          Download
+          {busy === "download" ? spinner : <Download size={20} aria-hidden="true" />}
         </button>
       )}
-      {savable && showSave && (
-        <button
-          type="button"
-          className="photo-lightbox-action"
-          disabled={busy !== null}
-          onClick={() => run("save", async () => ((await saveToPhotos(photo)) ? "Shared. Pick “Save Image” to add it to Photos." : ""))}
-        >
-          {busy === "save" ? spinner : <ImageDown size={16} aria-hidden="true" />}
-          Save to Photos
-        </button>
-      )}
-      <p className="photo-lightbox-status" role="status" aria-live="polite">
+      <button
+        type="button"
+        className={`photo-viewer-icon photo-viewer-chrome${infoOpen ? " is-active" : ""}`}
+        onClick={onToggleInfo}
+        aria-expanded={infoOpen}
+        aria-controls={infoOpen ? infoId : undefined}
+        aria-label="Info"
+        title="Info"
+      >
+        <Info size={20} aria-hidden="true" />
+      </button>
+      <p className="photo-viewer-status" role="status" aria-live="polite">
         {status}
       </p>
     </div>

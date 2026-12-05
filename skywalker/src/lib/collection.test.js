@@ -147,6 +147,48 @@ describe("blogStore on the collection (mock mode)", () => {
     expect(postLocationFields(saved.location).coords).toEqual({ lat: 35.01, lng: 135.77 });
   });
 
+  it("links and unlinks posts to a pin, and their photos follow", async () => {
+    const seed = (key, rows) => localStorage.setItem(key, JSON.stringify(rows));
+    const read = (key) => JSON.parse(localStorage.getItem(key));
+    const kyoto = { id: "pin-k", lat: 35.01, lng: 135.77, title: "Kyoto" };
+    const osaka = { id: "pin-o", lat: 34.69, lng: 135.5, title: "Osaka" };
+    seed(MOCK_KEYS.pins, [kyoto, osaka]);
+    seed(MOCK_KEYS.trips, [{ id: "trip-k", locationId: "pin-k", title: "Spring" }]);
+    await upsertBlog({ title: "Gion", startDate: "2026-04-01", location: { name: "Gion", lat: 35.0, lng: 135.78 } });
+    await upsertBlog({ title: "Trip day", startDate: "2026-04-02", pinId: "pin-k", tripId: "trip-k", stopId: "stop-1" });
+    seed(MOCK_KEYS.photos, [
+      { id: "p1", blogId: "gion", tripId: null, pinId: null },
+      // A photo with a trip of its own is placed by that trip.
+      { id: "p2", blogId: "gion", tripId: "trip-k", pinId: "pin-k" },
+      { id: "p3", blogId: "trip-day", tripId: "trip-k", pinId: "pin-k" },
+    ]);
+    const photo = (id) => read(MOCK_KEYS.photos).find((p) => p.id === id);
+
+    // Attach: the post keeps its own spot, its trip-less photo joins the pin.
+    const [gion] = await setBlogsPin(["gion"], kyoto);
+    expect(gion).toMatchObject({ pinId: "pin-k", tripId: null, stopId: null, location: { name: "Gion", lat: 35.0, lng: 135.78 } });
+    expect(photo("p1")).toMatchObject({ pinId: "pin-k", tripId: null });
+    expect(photo("p2")).toMatchObject({ pinId: "pin-k", tripId: "trip-k" });
+
+    // Re-attaching to the same pin keeps a post's trip and stop.
+    const [same] = await setBlogsPin(["trip-day"], kyoto);
+    expect(same).toMatchObject({ pinId: "pin-k", tripId: "trip-k", stopId: "stop-1" });
+
+    // Moving to another pin takes the post out of its trip, and its photos along.
+    const [moved] = await setBlogsPin(["trip-day"], osaka);
+    expect(moved).toMatchObject({ pinId: "pin-o", tripId: null, stopId: null });
+    expect(photo("p3")).toMatchObject({ pinId: "pin-o", tripId: null });
+
+    // Unlink: the post keeps its coordinates (a virtual pin again), its photo is unfiled.
+    const [unlinked] = await setBlogsPin(["gion"], null);
+    expect(unlinked).toMatchObject({ pinId: null, tripId: null, location: { lat: 35.0, lng: 135.78 } });
+    expect(photo("p1")).toMatchObject({ pinId: null, tripId: null });
+    expect(photo("p2")).toMatchObject({ pinId: "pin-k", tripId: "trip-k" });
+
+    // A missing post is skipped, not an error.
+    expect(await setBlogsPin(["nope"], kyoto)).toEqual([]);
+  });
+
   it("toggles visibility and deletes", async () => {
     await upsertBlog({ title: "Lima", startDate: "2026-04-01", countryCode: "PE" });
     expect((await setBlogVisibility("lima", true)).status).toBe("published");

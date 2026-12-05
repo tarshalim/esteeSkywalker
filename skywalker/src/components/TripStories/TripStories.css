@@ -58,6 +58,9 @@
   position: relative;
   /* Room for the slip tabs that peek over the top edge. */
   padding-top: 18px;
+  /* An open envelope's slips rise ~160px above it (y -152 plus the sticker tab).
+     Opening one scrolls it so that whole fan clears the fixed TopNav. */
+  scroll-margin-top: 10.5rem;
 }
 /* An open envelope's slips overlap its neighbours; keep them on top. */
 .trip-env.is-open {

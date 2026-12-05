@@ -6,7 +6,7 @@ import { pageClipPath } from "../../../lib/canvasClip";
 
 const MIN_SIZE = 24;
 const KEEP_VISIBLE = 40; // px of an element that must stay on the page after a drag
-const KEEP_ASPECT = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STICKER, ELEMENT_KIND.POLAROID]);
+const KEEP_ASPECT = new Set([ELEMENT_KIND.STICKER, ELEMENT_KIND.FRAME_STICKER, ELEMENT_KIND.POLAROID, ELEMENT_KIND.DRAWING]);
 const COARSE_POINTER = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
 function rotateVec(x, y, deg) {

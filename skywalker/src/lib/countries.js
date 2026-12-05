@@ -18,8 +18,8 @@ export const CONTINENTS = ["Africa", "Antarctica", "Asia", "Europe", "North Amer
 /**
  * ISO_A2 -> continent, matching countries.geojson's own `CONTINENT` values
  * (verified against that dataset) — used to backfill mock data once rather
- * than re-deriving at runtime. Singapore has no feature in that geojson at
- * all (a known small-country omission), so it's set manually here.
+ * than re-deriving at runtime. Singapore's feature was added to that geojson
+ * by hand; its entry here stays as a fallback for older cached copies.
  */
 export const COUNTRY_TO_CONTINENT = {
   SG: "Asia",
@@ -66,7 +66,6 @@ export const SMALL_COUNTRY_CENTERS = {
   NR: ["Nauru", -0.52, 166.93],
   PW: ["Palau", 7.51, 134.58],
   SC: ["Seychelles", -4.68, 55.49],
-  SG: ["Singapore", 1.35, 103.82],
   SM: ["San Marino", 43.94, 12.46],
   ST: ["São Tomé and Príncipe", 0.19, 6.61],
   TO: ["Tonga", -21.18, -175.2],

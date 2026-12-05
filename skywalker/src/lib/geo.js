@@ -262,7 +262,7 @@ function featureToCountryInfo(feature) {
  * belongs to, by matching it back against the same geojson features used for
  * reverse geocoding — so a country picked by hand in CountrySelect gets the
  * same continent tagging as one resolved from GPS. `fallback` covers codes
- * missing from this geojson (e.g. Singapore) via a small hardcoded map.
+ * missing from this geojson (e.g. Malta, Bahrain) via a small hardcoded map.
  */
 export function continentForCountryCode(code, countryFeatures, fallback = {}) {
   const feature = featureForCountryCode(code, countryFeatures);
@@ -335,8 +335,9 @@ export function isWaterName(name) {
  * Client-side reverse geocoding: which country (and continent, read straight
  * off the same feature) contains this point. Falls back to the nearest
  * country by centroid distance when no polygon contains the point — some
- * small countries (e.g. Singapore) have no feature at all in this Natural
- * Earth dataset, so an exact match isn't always possible.
+ * small countries (e.g. Malta, Bahrain) have no feature at all in this
+ * Natural Earth dataset, so an exact match isn't always possible. (Singapore
+ * was added by hand, cut out of Malaysia's coarse peninsula.)
  */
 export function findCountryForPoint(lat, lng, countryFeatures) {
   const containing = countryContainingPoint(lat, lng, countryFeatures);

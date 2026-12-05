@@ -11,6 +11,7 @@ import ViewfinderElementContent from "./elements/ViewfinderElementContent";
 import DecorElementContent from "./elements/DecorElementContent";
 import CollageElementContent from "./elements/CollageElementContent";
 import SectionElementContent from "./elements/SectionElementContent";
+import DrawingElementContent from "./elements/DrawingElementContent";
 import "./scrapbook.css";
 
 // One renderer per element kind, shared by the editor, the read-only post
@@ -28,4 +29,5 @@ export const CONTENT_BY_KIND = {
   [ELEMENT_KIND.DECOR]: DecorElementContent,
   [ELEMENT_KIND.COLLAGE]: CollageElementContent,
   [ELEMENT_KIND.SECTION]: SectionElementContent,
+  [ELEMENT_KIND.DRAWING]: DrawingElementContent,
 };

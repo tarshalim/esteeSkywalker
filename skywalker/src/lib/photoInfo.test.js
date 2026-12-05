@@ -1,42 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cameraSettingRows, downloadFileName, formatExposure, storedInfoRows } from "./photoInfo";
+import { downloadFileName, photoDetails } from "./photoInfo";
 
-describe("formatExposure", () => {
-  it("formats fast shutters as fractions and slow ones in seconds", () => {
-    expect(formatExposure(1 / 250)).toBe("1/250 s");
-    expect(formatExposure(0.004)).toBe("1/250 s");
-    expect(formatExposure(2)).toBe("2 s");
-    expect(formatExposure(0.3)).toBe("0.3 s");
-    expect(formatExposure(0)).toBeNull();
-    expect(formatExposure(undefined)).toBeNull();
-  });
-});
-
-describe("cameraSettingRows", () => {
-  it("summarises lens and exposure, never location", () => {
-    const rows = cameraSettingRows({
-      LensModel: "iPhone 15 Pro back camera 6.86mm f/1.78",
-      FNumber: 1.78,
-      ExposureTime: 1 / 120,
-      ISO: 64,
-      FocalLength: 6.86,
-      latitude: 1.3521,
-      longitude: 103.8198,
-    });
-    expect(rows).toEqual([
-      { label: "Lens", value: "iPhone 15 Pro back camera 6.86mm f/1.78" },
-      { label: "Settings", value: "ƒ/1.8 · 1/120 s · ISO 64 · 6.9 mm" },
-    ]);
-    expect(JSON.stringify(rows)).not.toContain("103.8198");
-  });
-
-  it("is empty with no EXIF", () => {
-    expect(cameraSettingRows(null)).toEqual([]);
-    expect(cameraSettingRows({})).toEqual([]);
-  });
-});
-
-describe("storedInfoRows", () => {
+describe("photoDetails", () => {
   const photo = {
     type: "image",
     url: "https://x/y.jpg",
@@ -51,34 +16,46 @@ describe("storedInfoRows", () => {
     width: 4032,
     height: 3024,
     fileSize: 3.2 * 1024 * 1024,
+    caption: " Before the rain ",
     tags: ["hike", "rain"],
-    blog: { title: "Rainy walk" },
+    blogId: "post-1",
+    blog: { id: "post-1", title: "Rainy walk" },
   };
 
-  it("lists stored details in order, coordinates rounded", () => {
-    const rows = storedInfoRows(photo);
-    const byLabel = Object.fromEntries(rows.map((r) => [r.label, r.value]));
-    expect(rows.map((r) => r.label)).toEqual(["Date", "Time", "Place", "Location", "Source", "Camera", "Size", "File", "Type", "Tags", "Story"]);
-    expect(byLabel.Source).toBe("Uploaded to Skywalker");
-    expect(byLabel.Place).toBe("Johor Bahru, Malaysia");
-    expect(byLabel.Location).toBe("1.49, 103.74 (from the photo's GPS, rounded)");
-    expect(byLabel.Size).toBe("4032 × 3024 · 12.2 MP");
-    expect(byLabel.File).toBe("3.2 MB");
-    expect(JSON.stringify(rows)).not.toContain("1.492659");
+  it("keeps title, post, date, place, rounded point, source, caption and tags", () => {
+    const d = photoDetails(photo);
+    expect(d).toEqual({
+      title: "Rainy walk",
+      blogId: "post-1",
+      date: d.date,
+      place: "Johor Bahru, Malaysia",
+      point: { lat: 1.49, lng: 103.74 },
+      source: "Uploaded to Skywalker",
+      caption: "Before the rain",
+      tags: ["hike", "rain"],
+    });
+    expect(d.date).toMatch(/2025/);
   });
 
-  it("skips what isn't known", () => {
-    const rows = storedInfoRows({ type: "image", lat: null, lng: null, locationName: "Singapore", countryName: "Singapore" });
-    expect(rows).toEqual([
-      { label: "Place", value: "Singapore" },
-      { label: "Source", value: "Uploaded to Skywalker" },
-      { label: "Type", value: "Photo" },
-    ]);
+  it("never carries time, camera, size, file or exact coordinates", () => {
+    const text = JSON.stringify(photoDetails(photo));
+    for (const leak of ["09:41", "iPhone", "4032", "MB", "1.492659", "103.741359"]) expect(text).not.toContain(leak);
+  });
+
+  it("links the post from a bare blogId too", () => {
+    expect(photoDetails({ type: "image", blogId: "p9" }).blogId).toBe("p9");
+  });
+
+  it("falls back to the place name, and has no point without a location", () => {
+    const d = photoDetails({ type: "image", lat: null, lng: null, locationName: "Singapore", countryName: "Singapore" });
+    expect(d.title).toBe("Singapore");
+    expect(d.place).toBe("Singapore");
+    expect(d.point).toBeNull();
+    expect(d.blogId).toBeNull();
   });
 
   it("shows where an imported photo came from", () => {
-    const rows = storedInfoRows({ type: "image", source: "Google Photos" });
-    expect(rows.find((r) => r.label === "Source").value).toBe("Google Photos");
+    expect(photoDetails({ type: "image", source: "Google Photos" }).source).toBe("Google Photos");
   });
 });
 

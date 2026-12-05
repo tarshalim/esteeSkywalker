@@ -21,6 +21,7 @@ import {
   Music2,
   PaintBucket,
   Palette,
+  PenTool,
   Plus,
   RefreshCw,
   Ruler,
@@ -170,6 +171,7 @@ export default function ElementToolbar({
   onRequestSource,
   onOpenElements,
   onAddInside,
+  onEditDrawing,
   elementsOpen,
   layers = { canRaise: true, canLower: true }, // lib/canvasGroups.js layerPosition()
   openPanel, // { panel, n }: a request from outside (e.g. the media badge) to open a panel
@@ -365,7 +367,20 @@ export default function ElementToolbar({
       </Btn>
     );
   }
-  if (kind === ELEMENT_KIND.STICKER) {
+  if (kind === ELEMENT_KIND.DRAWING) {
+    kindControls.push(
+      <button
+        key="redraw"
+        type="button"
+        title="Open the drawing pad to change this drawing"
+        className="sb-tool flex !w-auto shrink-0 items-center gap-1 rounded-lg bg-blue-500/25 px-2 text-[13px] font-medium text-white hover:bg-blue-500/45"
+        onClick={() => onEditDrawing?.(element.id)}
+      >
+        <PenTool size={15} /> Edit drawing
+      </button>
+    );
+  }
+  if (kind === ELEMENT_KIND.STICKER || kind === ELEMENT_KIND.DRAWING) {
     kindControls.push(
       <Btn key="shadow" label="Drop shadow" active={element.dropShadow} onClick={() => update({ dropShadow: !element.dropShadow })}>
         <Sun size={16} />

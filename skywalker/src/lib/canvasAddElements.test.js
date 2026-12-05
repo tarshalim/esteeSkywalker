@@ -3,6 +3,7 @@ import {
   DEFAULT_CANVAS_SIZE,
   ELEMENT_KIND,
   createCollageElement,
+  createDrawingElement,
   createEmptyCanvasDoc,
   createImageElement,
   createSectionElement,
@@ -27,6 +28,8 @@ const QUICK_ADD = {
   video: () => createVideoElement(),
   collage: () => createCollageElement(),
   section: () => createSectionElement(),
+  // The drawing pad's export, as ScrapbookCanvas.saveDrawing places it.
+  drawing: () => createDrawingElement({ src: "data:image/png;base64,", strokes: [{ tool: "pen", color: "#1e293b", size: 6, points: [10, 10] }], inkWidth: 60, inkHeight: 40 }),
 };
 const libraryItems = SCRAPBOOK_LIBRARY.flatMap((section) => section.items);
 const firstOfKind = (kind, test = () => true) => libraryItems.map((item) => item.create()).find((el) => el.kind === kind && test(el));

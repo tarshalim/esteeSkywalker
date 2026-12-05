@@ -15,7 +15,7 @@ import {
   tripsReferencedBy,
 } from "../../lib/hierarchy";
 import { ClearFiltersButton, FilterSelect } from "../../components/FilterControls/FilterControls";
-import { collectMedia } from "../../lib/media";
+import { collectMedia, openMediaLabel } from "../../lib/media";
 import { useAsync } from "../../hooks/useAsync";
 import { useFilteredItems } from "../../hooks/useFilteredItems";
 import FilterBar from "../../components/FilterBar/FilterBar";
@@ -23,7 +23,6 @@ import MediaView from "../../components/MediaView/MediaView";
 import PhotoLightbox from "../../components/PhotoLightbox/PhotoLightbox";
 import PhotoUploadModal from "../../components/PhotoUploadModal/PhotoUploadModal";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
-import { countryCodeToFlagEmoji } from "../../lib/countries";
 import { formatDate } from "../../lib/dateFilters";
 import { useAuth } from "../../lib/auth";
 import { usePageSearch, useSearch } from "../../lib/search";
@@ -96,7 +95,6 @@ export default function Gallery() {
     setContinentFilter,
     availableCountries,
     countryFilter,
-    setCountryFilter,
     toggleCountry,
     availableYears,
     yearFilter,
@@ -192,11 +190,6 @@ export default function Gallery() {
   );
   const openResult = useCallback((result) => setActive(result.item), []);
   usePageSearch({ placeholder: "Search photos & gallery…", results: searchResults, onSelect: openResult });
-
-  const handleFlagClick = (e, countryCode) => {
-    e.stopPropagation();
-    setCountryFilter([countryCode]);
-  };
 
   // Throws on failure so the modal can show the error and stay open.
   // The modal may have created a location/trip too, so those lists reload.
@@ -303,40 +296,29 @@ export default function Gallery() {
 
       <div className="gallery-grid">
         {filteredByQuery.map((item, i) => (
-          <motion.div
+          <motion.button
             key={item.id}
-            layoutId={`photo-${item.id}`}
+            type="button"
             className="gallery-item"
-            role="button"
-            tabIndex={0}
             onClick={() => setActive(item)}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setActive(item)}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(i * 0.04, 0.4), duration: 0.5 }}
+            aria-label={openMediaLabel(item)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: Math.min(i * 0.02, 0.3), duration: 0.3 }}
           >
             <MediaView item={item} alt={item.locationName} />
-            {item.countryCode && (
-              <button
-                type="button"
-                className="gallery-item-flag touch-hit"
-                onClick={(e) => handleFlagClick(e, item.countryCode)}
-                title={`Filter to ${item.countryName}`}
-              >
-                {countryCodeToFlagEmoji(item.countryCode)}
-              </button>
-            )}
-            <span className="gallery-item-label">
-              {item.locationName}
-              <span className="gallery-item-date">{formatDate(item.timestamp, "short")}</span>
-            </span>
-          </motion.div>
+          </motion.button>
         ))}
       </div>
 
       <AnimatePresence>
         {active && (
-          <PhotoLightbox photo={active} onClose={() => setActive(null)} photos={filteredByQuery} onNavigate={setActive} />
+          <PhotoLightbox
+            photo={{ ...active, blog: facts.get(active.id)?.blog ?? null }}
+            onClose={() => setActive(null)}
+            photos={filteredByQuery}
+            onNavigate={setActive}
+          />
         )}
       </AnimatePresence>
 

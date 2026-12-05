@@ -56,7 +56,7 @@ export default function ScrapbookRecommendationSidebar({ blogText, title = "", v
   const reason = suggestions[0]?.reason ?? "default";
 
   return (
-    <aside aria-label="Suggested elements" className="rounded-2xl bg-slate-900/95 p-2 text-slate-200">
+    <aside aria-label="Suggested elements" className="text-slate-200">
       <h3 className="mb-1.5 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
         <Sparkles size={13} aria-hidden="true" />
         <span className="truncate">{HEADINGS[reason](keywords)}</span>
