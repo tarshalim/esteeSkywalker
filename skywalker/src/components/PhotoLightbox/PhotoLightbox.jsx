@@ -7,6 +7,7 @@ import { formatDate } from "../../lib/dateFilters";
 import PhotoLightboxActions from "./PhotoLightboxActions";
 import PhotoInfoPanel from "./PhotoInfoPanel";
 import "./PhotoLightbox.css";
+import { photoArea } from "../../lib/photoPlace";
 
 const FOCUSABLE = 'button, a[href], [tabindex]:not([tabindex="-1"]), video[controls], iframe';
 
@@ -162,7 +163,8 @@ export default function PhotoLightbox({ photo, onClose, photos = null, onNavigat
   };
 
   const date = photo.timestamp ? formatDate(photo.timestamp, "long") : "";
-  const label = photo.locationName || (photo.type === "video" ? "Video" : "Photo");
+  const area = photoArea(photo);
+  const label = area || (photo.type === "video" ? "Video" : "Photo");
 
   return createPortal(
     <motion.div
@@ -170,7 +172,7 @@ export default function PhotoLightbox({ photo, onClose, photos = null, onNavigat
       className={`photo-viewer${chrome ? " is-chrome" : ""}${infoOpen ? " is-info-open" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={photo.locationName ? `Photo: ${photo.locationName}` : "Photo"}
+      aria-label={area ? `Photo: ${area}` : "Photo"}
       tabIndex={-1}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

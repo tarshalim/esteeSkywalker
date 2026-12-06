@@ -12,6 +12,7 @@ import { BLOCK_KIND } from "./blocks";
 import { ELEMENT_KIND } from "./canvasElements";
 import { hasCoords, roundPublicCoord } from "./geo";
 import { mediaSourceOf, mediaTypeOf, readMediaMeta } from "./mediaMeta";
+import { photoArea, publicPhoto } from "./photoPlace";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 // Only real uploads: remote files, or data/blob URLs in the local mock mode.
@@ -65,8 +66,9 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
     const stop = trip?.stops?.find(hasCoords);
     return stop ?? (hasCoords(pinsById.get(trip?.locationId)) ? pinsById.get(trip.locationId) : null);
   };
-  const postPlace = (post) =>
-    post?.city || pinsById.get(post?.pinId)?.city || post?.location?.name || post?.countryName || "";
+  // Area-level only (lib/photoPlace): the post's or its pin's city, else
+  // the country. Never the waypoint name, which can be a park or a street.
+  const postPlace = (post) => post?.city || pinsById.get(post?.pinId)?.city || post?.countryName || "";
   const postDay = (post) => dayOf(post?.startDate) ?? dayOf(post?.postDate) ?? dayOf(post?.date);
 
   const seen = new Set();
@@ -97,7 +99,7 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
       url: item.url,
       point: hasCoords(item) ? item : postPoint(post) ?? tripPoint(item.tripId) ?? pinsById.get(item.pinId),
       day: dayOf(item.timestamp) ?? postDay(post),
-      placeName: item.locationName || postPlace(post),
+      placeName: photoArea(publicPhoto(item, { pinsById, postsById })) || postPlace(post),
       source: post ? "Blog post" : "Gallery upload",
       blogId: post?.id,
       caption: item.caption,

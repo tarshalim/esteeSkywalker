@@ -4,6 +4,8 @@ import { notifyDataChanged } from "./liveSync";
 import { dateYear } from "./dateFilters";
 import { MOCK_KEYS } from "./mockCascades";
 import { roundPublicCoord } from "./geo";
+import { getPins } from "./pinStore";
+import { publicPhoto } from "./photoPlace";
 
 // Gallery API (photos and videos): Supabase `gallery_items` table when
 // configured, otherwise a localStorage mock. Every function returns a Promise
@@ -23,7 +25,17 @@ const photos = createCollection({
   toRow: (item) => ({ trip_id: item.tripId ?? null, blog_id: item.blogId ?? null, location_id: item.pinId ?? null }),
 });
 
-export const getPhotos = photos.list;
+/**
+ * Every gallery item, ready to show: its place is area-level only (city,
+ * else country; lib/photoPlace), never the free-text Location typed at
+ * upload. Pins are read for the city of items saved before `city` existed.
+ * @returns {Promise<GalleryItem[]>}
+ */
+export async function getPhotos() {
+  const [items, pins] = await Promise.all([photos.list(), getPins().catch(() => [])]);
+  const pinsById = new Map(pins.map((p) => [p.id, p]));
+  return items.map((item) => publicPhoto(item, { pinsById }));
+}
 
 /**
  * @param {Partial<GalleryItem> & { url: string, timestamp: string }} input
@@ -41,6 +53,7 @@ export async function createPhoto({
   countryName = "",
   continent = "",
   locationName = "",
+  city = "",
   timestamp,
   timeTaken = null,
   camera = null,
@@ -66,6 +79,8 @@ export async function createPhoto({
     countryName,
     continent,
     locationName,
+    // Area-level place shown publicly (lib/photoPlace); locationName is the uploader's own label.
+    city,
     timestamp,
     year: dateYear(timestamp),
     timeTaken,
@@ -81,5 +96,6 @@ export async function createPhoto({
     tags,
   });
   notifyDataChanged("gallery_items");
-  return created;
+  // Shown straight away in the grid: same area-level place as getPhotos.
+  return publicPhoto(created);
 }

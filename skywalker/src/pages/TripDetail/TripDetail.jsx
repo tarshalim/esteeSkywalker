@@ -24,6 +24,7 @@ import MediaView from "../../components/MediaView/MediaView";
 import PhotoLightbox from "../../components/PhotoLightbox/PhotoLightbox";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import "./TripDetail.css";
+import { photoArea } from "../../lib/photoPlace";
 
 const VIEW_GRID = "grid";
 const VIEW_JOURNEY = "journey";
@@ -291,7 +292,7 @@ export default function TripDetail() {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ delay: Math.min(i % 12, 8) * 0.02, duration: 0.3 }}
               >
-                <MediaView item={item} alt={item.locationName} />
+                <MediaView item={item} alt={photoArea(item)} />
               </motion.button>
             ))}
           </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import MediaView from "../MediaView/MediaView";
 import { openMediaLabel } from "../../lib/media";
 import "./PhotoGallery.css";
+import { photoArea } from "../../lib/photoPlace";
 
 // Narrow band near the top of the scroll container: the photo whose card
 // crosses this band as the user scrolls is treated as "currently in view"
@@ -69,7 +70,7 @@ export default function PhotoGallery({
                 onClick={() => onPhotoClick(photo)}
                 aria-label={openMediaLabel(photo)}
               >
-                <MediaView item={photo} alt={photo.locationName} />
+                <MediaView item={photo} alt={photoArea(photo)} />
               </button>
             </div>
           ))}

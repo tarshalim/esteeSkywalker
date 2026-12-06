@@ -71,13 +71,14 @@ describe("sitePhotoPoints", () => {
       blogs: [post({ coverImage: U("shared"), canvas: { elements: [{ kind: "image", src: U("shared") }] } })],
     });
     expect(points).toHaveLength(1);
-    expect(points[0]).toMatchObject({ id: "site:g1", lat: 1.31, placeName: "Holland Village", source: "Blog post", blogId: "walk" });
+    // The typed "Holland Village" is never shown: the post's city is.
+    expect(points[0]).toMatchObject({ id: "site:g1", lat: 1.31, placeName: "Singapore", source: "Blog post", blogId: "walk" });
   });
 
   it("labels gallery uploads outside posts and skips videos", () => {
     const points = sitePhotoPoints({
       galleryItems: [
-        { id: "g2", type: "image", url: U("solo"), lat: 1.3, lng: 103.8, timestamp: "2025-01-02", locationName: "Singapore" },
+        { id: "g2", type: "image", url: U("solo"), lat: 1.3, lng: 103.8, timestamp: "2025-01-02", locationName: "Marina jetty", countryName: "Singapore" },
         { id: "v1", type: "video", url: U("movie"), lat: 1.3, lng: 103.8, timestamp: "2025-01-02" },
       ],
     });

@@ -7,7 +7,8 @@ describe("photoDetails", () => {
     url: "https://x/y.jpg",
     timestamp: "2025-04-23T00:00:00.000Z",
     timeTaken: "09:41",
-    locationName: "Johor Bahru",
+    locationName: "Danga Bay jetty", // free text typed at upload: never shown
+    city: "Johor Bahru",
     countryName: "Malaysia",
     lat: 1.492659,
     lng: 103.741359,
@@ -37,9 +38,17 @@ describe("photoDetails", () => {
     expect(d.date).toMatch(/2025/);
   });
 
-  it("never carries time, camera, size, file or exact coordinates", () => {
+  it("never carries time, camera, size, file, exact coordinates or free-text place", () => {
     const text = JSON.stringify(photoDetails(photo));
-    for (const leak of ["09:41", "iPhone", "4032", "MB", "1.492659", "103.741359"]) expect(text).not.toContain(leak);
+    for (const leak of ["09:41", "iPhone", "4032", "MB", "1.492659", "103.741359", "Danga"]) expect(text).not.toContain(leak);
+  });
+
+  it("shows only city/area and country: no park or street name, even as the title", () => {
+    const d = photoDetails({ type: "image", locationName: "Botanic Gardens, Cluny Road", countryName: "Singapore" });
+    expect(d.place).toBe("Singapore");
+    expect(d.title).toBe("Singapore");
+    // Cleaned items (photoStore.getPhotos / imported) carry their area in locationName.
+    expect(photoDetails({ type: "image", placeLevel: "area", locationName: "Kyoto", countryName: "Japan" }).place).toBe("Kyoto, Japan");
   });
 
   it("links the post from a bare blogId too", () => {
@@ -61,10 +70,11 @@ describe("photoDetails", () => {
 
 describe("downloadFileName", () => {
   it("names the file by place and day, with the right extension", () => {
-    expect(downloadFileName({ url: "https://cdn/a/b.JPG?token=1", locationName: "Ürümqi", timestamp: "2025-04-23T10:00:00Z" })).toBe(
+    expect(downloadFileName({ url: "https://cdn/a/b.JPG?token=1", city: "Ürümqi", locationName: "Grand Bazaar gate 3", timestamp: "2025-04-23T10:00:00Z" })).toBe(
       "urumqi-2025-04-23.jpg"
     );
-    expect(downloadFileName({ url: "https://cdn/a/b", locationName: "Kyoto, Japan" }, "image/webp")).toBe("kyoto-japan.webp");
+    expect(downloadFileName({ url: "https://cdn/a/b", placeLevel: "area", locationName: "Kyoto" }, "image/webp")).toBe("kyoto.webp");
+    expect(downloadFileName({ url: "https://cdn/a/b.jpg", locationName: "Home, 12 Some Street", countryName: "Japan" })).toBe("japan.jpg");
     expect(downloadFileName({ url: "https://cdn/a/b", type: "video" })).toBe("photo.mp4");
   });
 });

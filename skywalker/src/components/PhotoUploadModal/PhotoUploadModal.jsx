@@ -335,6 +335,8 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         countryName: country.name,
         continent,
         locationName: locationName.trim() || country.name,
+        // What visitors see (lib/photoPlace): the reverse-geocoded locality, never the typed Location.
+        city: cityFromPlaceName(placeName) ?? "",
         timestamp: new Date(date).toISOString(),
         timeTaken: time || null,
         camera: camera.trim() || null,

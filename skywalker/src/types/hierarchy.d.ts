@@ -156,7 +156,10 @@ export interface GalleryItem {
   countryCode: string;
   countryName: string;
   continent: string;
+  /** The uploader's own label. Never shown publicly (lib/photoPlace); getPhotos replaces it with the area. */
   locationName: string;
+  /** Area-level place shown publicly (reverse-geocoded locality); older items take their pin's. */
+  city?: string;
   timestamp: ISODateTime;
   year: number;
   /** "HH:MM" wall-clock time taken (from EXIF or typed); older items don't have one. */

@@ -29,6 +29,7 @@ import { usePageSearch, useSearch } from "../../lib/search";
 import { matchesQuery } from "../../lib/textMatch";
 import { errorMessage } from "../../lib/errors";
 import "./Gallery.css";
+import { photoArea } from "../../lib/photoPlace";
 
 // Module-level so useFilteredItems' memos aren't invalidated every render.
 const MEDIA_ACCESSORS = {
@@ -162,7 +163,7 @@ export default function Gallery() {
       const f = facts.get(m.id);
       return matchesQuery(
         query,
-        m.locationName,
+        photoArea(m),
         m.countryName,
         m.continent,
         m.caption,
@@ -181,7 +182,7 @@ export default function Gallery() {
         ? filteredByQuery.slice(0, MAX_SEARCH_RESULTS).map((m) => ({
             id: m.id,
             kind: "photo",
-            label: m.caption || m.locationName || m.countryName || "Untitled",
+            label: m.caption || photoArea(m) || "Untitled",
             sublabel: [facts.get(m.id).trip?.title ?? m.countryName, formatDate(m.timestamp, "short")].filter(Boolean).join(" · "),
             item: m,
           }))
@@ -197,7 +198,7 @@ export default function Gallery() {
     const created = await createPhoto(photoData);
     const [pins, trips] = await Promise.all([getPins(), getTrips()]);
     setSources((prev) => ({ ...prev, pins, trips, photos: [...prev.photos, created] }));
-    closeUpload(`Added to your gallery · ${created.locationName ?? photoData.locationName}`);
+    closeUpload(`Added to your gallery · ${photoArea(created) || photoData.countryName}`);
   };
 
   // Drops the one-shot ?upload/pin/trip params so a reload doesn't reopen the
@@ -306,7 +307,7 @@ export default function Gallery() {
             animate={{ opacity: 1 }}
             transition={{ delay: Math.min(i * 0.02, 0.3), duration: 0.3 }}
           >
-            <MediaView item={item} alt={item.locationName} />
+            <MediaView item={item} alt={photoArea(item)} />
           </motion.button>
         ))}
       </div>

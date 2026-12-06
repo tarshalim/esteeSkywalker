@@ -1,3 +1,4 @@
+import { photoArea } from "./photoPlace";
 const DEG2RAD = Math.PI / 180;
 
 /** True when `point` has finite lat/lng (0 is a valid coordinate). */
@@ -374,7 +375,8 @@ export function clusterPhotosByLocation(photos, precision = 0.05) {
         id: key,
         lat: photo.lat,
         lng: photo.lng,
-        locationName: photo.locationName,
+        // Area-level only (lib/photoPlace): city or country, never free text.
+        locationName: photoArea(photo),
         countryCode: photo.countryCode,
         photos: [],
       });

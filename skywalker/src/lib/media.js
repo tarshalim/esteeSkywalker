@@ -2,6 +2,7 @@ import { BLOCK_KIND, isEmbedUrl, toEmbedUrl } from "./blocks";
 import { parseSpotifyItem, parseYouTubeId, spotifyEmbedUrl, youTubeEmbedUrl } from "./mediaUrl";
 import { hasTrim, readTrim } from "./mediaTrim";
 import { formatDate } from "./dateFilters";
+import { photoArea } from "./photoPlace";
 
 // Stock cover older posts were published with when none was picked. New posts
 // keep an empty cover instead; this is only kept to recognise the legacy value.
@@ -80,7 +81,8 @@ export function trimmedAudioEmbed(element) {
 export function openMediaLabel(item) {
   const kind = item.type === "video" ? "video" : "photo";
   const date = item.timestamp ? formatDate(item.timestamp, "short") : "";
-  return [`Open ${kind}${item.locationName ? ` from ${item.locationName}` : ""}`, date].filter(Boolean).join(", ");
+  const place = photoArea(item);
+  return [`Open ${kind}${place ? ` from ${place}` : ""}`, date].filter(Boolean).join(", ");
 }
 
 function blogMediaBase(blog) {
@@ -90,7 +92,10 @@ function blogMediaBase(blog) {
     tripId: blog.tripId ?? null,
     pinId: blog.pinId ?? null,
     tags: blog.tags ?? [],
-    locationName: blog.location?.name || blog.countryName || "",
+    // Area-level only (lib/photoPlace), never the waypoint name.
+    city: blog.city ?? "",
+    locationName: blog.city || blog.countryName || "",
+    placeLevel: "area",
     countryCode: blog.countryCode ?? "",
     countryName: blog.countryName ?? "",
     continent: blog.continent ?? "",

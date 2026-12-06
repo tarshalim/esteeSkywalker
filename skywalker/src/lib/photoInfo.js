@@ -5,6 +5,7 @@
 
 import { formatDate } from "./dateFilters";
 import { roundPublicCoord } from "./geo";
+import { areaLabel, photoArea } from "./photoPlace";
 
 /**
  * @param {import("../types/hierarchy").GalleryItem & { blog?: {id?:string,title?:string}, source?:string }} photo
@@ -20,12 +21,14 @@ import { roundPublicCoord } from "./geo";
  * }}
  */
 export function photoDetails(photo) {
-  const place = [photo.locationName, photo.countryName].filter((p, i, all) => p && all.indexOf(p) === i).join(", ");
+  // City/area and country only, never free text (lib/photoPlace).
+  const area = photoArea(photo);
+  const place = areaLabel(area, photo.countryName);
   // Only the published, rounded position (2 dp ≈ 1 km), whatever the item carries.
   const lat = roundPublicCoord(photo.lat);
   const lng = roundPublicCoord(photo.lng);
   return {
-    title: photo.blog?.title?.trim() || photo.locationName || (photo.type === "video" ? "Video" : "Photo"),
+    title: photo.blog?.title?.trim() || area || (photo.type === "video" ? "Video" : "Photo"),
     blogId: photo.blog?.id ?? photo.blogId ?? null,
     date: photo.timestamp ? formatDate(photo.timestamp, "long") : null,
     place,
@@ -57,7 +60,7 @@ const EXTENSION_BY_TYPE = {
 export function downloadFileName(photo, mimeType = "") {
   const fromUrl = /\.([a-z0-9]{2,5})(?:[?#]|$)/i.exec(photo.url ?? "")?.[1]?.toLowerCase();
   const ext = EXTENSION_BY_TYPE[mimeType.split(";")[0]] ?? fromUrl ?? (photo.type === "video" ? "mp4" : "jpg");
-  const place = (photo.locationName || "photo")
+  const place = (photoArea(photo) || "photo")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

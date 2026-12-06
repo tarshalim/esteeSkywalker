@@ -84,7 +84,9 @@ const toViewerItem = (photo, posts) => ({
   type: "image",
   url: photo.imageUrl,
   thumbUrl: photo.thumbnailUrl,
+  // GeoNames place (import) or the site photo's city/country (lib/photoPlace).
   locationName: photo.placeName,
+  placeLevel: "area",
   countryCode: "",
   // Already rounded to 2 dp at import; the Info map rounds again regardless.
   lat: photo.lat,
