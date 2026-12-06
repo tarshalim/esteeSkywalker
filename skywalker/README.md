@@ -172,7 +172,12 @@ JPEG, PNG and WebP lose their EXIF/GPS/XMP/IPTC losslessly (JPEGs keep only
 their orientation, so they stay upright); other photo formats are
 re-encoded to JPEG, or refused if the browser can't. The date and location
 used to place a photo on the globe are still read from the original first.
-Videos are stored as they are.
+MP4/MOV videos lose their location ([src/lib/stripVideoLocation.js](src/lib/stripVideoLocation.js)):
+the location atoms (`©xyz`, `loci`, XMP, Apple's `com.apple.quicktime.location.*`
+values) are blanked in place, so the clip isn't re-encoded and keeps its
+size; its date and camera stay. A clip whose location is still readable
+afterwards is refused. WebM is uploaded as it is (it has no standard
+location field).
 
 **Files stored before this** can still carry GPS. Check them (read-only):
 

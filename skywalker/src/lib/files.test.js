@@ -21,6 +21,8 @@ vi.mock(import("./supabase"), async (importOriginal) => ({
 const { deleteOrphanedMedia, fileToUrl } = await import("./files");
 const { jpegWithMetadata } = await import("../test/exifFixtures");
 const { default: exifr } = await import("exifr");
+const { androidMp4, iphoneMov } = await import("../test/videoFixtures");
+const { extractVideoMetadata } = await import("./videoMeta");
 
 describe("fileToUrl", () => {
   beforeEach(() => {
@@ -41,10 +43,25 @@ describe("fileToUrl", () => {
     expect(url).toContain(path);
   });
 
-  it("passes videos through unchanged", async () => {
+  it("passes videos without a location through unchanged", async () => {
     const clip = new File([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70])], "clip.mp4", { type: "video/mp4" });
     await fileToUrl(clip);
     expect(fake.uploaded[0].body).toBe(clip);
+  });
+
+  it.each([
+    ["an iPhone .MOV", () => iphoneMov(), "video/quicktime"],
+    ["an Android .mp4 the picker left untyped", () => androidMp4(), ""],
+  ])("uploads %s without its location, same size and date", async (_label, make, type) => {
+    const bytes = make();
+    const clip = new File([bytes], type ? "IMG_0002.MOV" : "VID_0001.mp4", { type });
+    await fileToUrl(clip);
+    const [{ body, options }] = fake.uploaded;
+    const sent = await extractVideoMetadata(body);
+    expect(sent.lat).toBeNull();
+    expect(sent.dateTaken).toBe((await extractVideoMetadata(clip)).dateTaken);
+    expect(body.size).toBe(clip.size);
+    expect(options.contentType).toBe(type || "video/mp4");
   });
 
   // Over the media bucket's 50 MB file_size_limit: refused before any bytes are sent.

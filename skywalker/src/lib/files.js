@@ -1,5 +1,7 @@
 import { supabase, MEDIA_BUCKET, unwrap } from "./supabase";
 import { stripImageMetadata } from "./stripMetadata";
+import { stripVideoLocation } from "./stripVideoLocation";
+import { extractVideoMetadata } from "./videoMeta";
 
 export function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -41,14 +43,28 @@ function validateUpload(file) {
   }
 }
 
+/**
+ * A video without its capture location (lib/stripVideoLocation), checked
+ * by reading it back: a clip whose location is still readable is refused.
+ */
+async function stripVideoForUpload(original) {
+  const file = await stripVideoLocation(original);
+  const left = await extractVideoMetadata(file);
+  if (left.lat != null || left.lng != null) {
+    throw new Error("This video's location couldn't be removed, so it wasn't uploaded. Export it without location and try again.");
+  }
+  return file;
+}
+
 // Uploads to Supabase Storage and returns the public URL; falls back to a
 // data URL when Supabase isn't configured. Photos are stored without their
-// metadata (GPS, camera, dates; see lib/stripMetadata): callers that need
-// the date or location read them from the original `file` first
-// (extractPhotoMetadata), so pins and dates still work.
+// metadata (GPS, camera, dates; see lib/stripMetadata) and videos without
+// their location (lib/stripVideoLocation): callers that need the date or
+// location read them from the original `file` first (extractPhotoMetadata),
+// so pins and dates still work.
 export async function fileToUrl(original) {
   validateUpload(original);
-  const file = await stripImageMetadata(original);
+  const file = mimeTypeOf(original).startsWith("video/") ? await stripVideoForUpload(original) : await stripImageMetadata(original);
   if (!supabase) return fileToDataUrl(file);
   const ext = extensionOf(file) || "bin";
   const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
