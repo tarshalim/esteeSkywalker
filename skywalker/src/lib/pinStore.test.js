@@ -230,6 +230,11 @@ describe("pinPlaceFields (drop pin → name it on /globe)", () => {
     });
   });
 
+  it("uses a search pick's locality, never its label (a park or a street)", () => {
+    expect(pinPlaceFields(here, "Philosopher's Path, Japan", [JAPAN], "Kyoto").city).toBe("Kyoto");
+    expect(pinPlaceFields(here, "Philosopher's Path, Japan", [JAPAN], "").city).toBe("");
+  });
+
   it("never reads a coordinates label as a city", () => {
     expect(pinPlaceFields(here, "35.00°N, 135.00°E", [])).toEqual({ countryCode: "", countryName: "", city: "" });
   });

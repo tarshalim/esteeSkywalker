@@ -516,8 +516,8 @@ export default function GlobeExplorer({
     setLightboxList(photosWithBlog);
   }, [photosWithBlog]);
 
-  const handlePinDropAt = useCallback((coords, placeName = null) => {
-    setPendingPin({ lat: coords.lat, lng: coords.lng, placeName });
+  const handlePinDropAt = useCallback((coords, placeName = null, city = null) => {
+    setPendingPin({ lat: coords.lat, lng: coords.lng, placeName, city });
     setIsPlacingPin(false);
   }, []);
 
@@ -537,7 +537,7 @@ export default function GlobeExplorer({
     if (result.kind === "place") {
       // World place from the geocoder: fly there and drop the pin. Viewers
       // who can't pin still get the flight.
-      if (canEdit) handlePinDropAt(result, result.placeName);
+      if (canEdit) handlePinDropAt(result, result.placeName, result.city ?? null);
     } else if (result.kind === "country") {
       setSelectedLocationId(null);
       setSelectedCustomPinId(null);
@@ -662,7 +662,7 @@ export default function GlobeExplorer({
           title,
           note,
           placeName,
-          ...pinStore.pinPlaceFields(pendingPin, placeName, countryFeatures),
+          ...pinStore.pinPlaceFields(pendingPin, placeName, countryFeatures, pendingPin.city ?? null),
         });
         setCustomPins((prev) => [...prev, pin]);
         setPendingPin(null);

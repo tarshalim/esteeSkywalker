@@ -25,11 +25,13 @@ async function photon(path, params, signal) {
   return (await res.json()).features ?? [];
 }
 
+/** The city/town/village a Photon feature is in (never a park or street name), or null. */
+const localityOf = (p) => p.city || p.town || p.village || (LOCALITY_TYPES.has(p.osm_value) ? p.name : null) || null;
+
 /** "Kyoto, Japan" from a Photon feature's properties. */
 function reverseLabel(p) {
   if (p.type === "country") return p.country ?? p.name;
-  const locality =
-    p.city || p.town || p.village || (LOCALITY_TYPES.has(p.osm_value) ? p.name : null) || p.county || p.state;
+  const locality = localityOf(p) || p.county || p.state;
   return uniq([locality, p.country]).join(", ") || null;
 }
 
@@ -84,6 +86,8 @@ export async function searchPlaces(query, { signal } = {}) {
         label,
         sublabel: uniq([p.city, p.state, p.country]).filter((part) => part !== label).join(", "),
         placeName: uniq([label, p.country]).join(", "),
+        // Area-level, for a pin's `city` (lib/photoPlace): the label can be a park or a street.
+        city: localityOf(p) ?? "",
         lat,
         lng,
       };

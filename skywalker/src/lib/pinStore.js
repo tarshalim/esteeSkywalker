@@ -81,13 +81,15 @@ export async function createPin({ lat, lng, title, note = "", placeName = null, 
  * @param {object[]} countryFeatures - countries.geojson features ([] while loading)
  * @returns {{countryCode:string,countryName:string,city:string}}
  */
-export function pinPlaceFields(point, placeName, countryFeatures = []) {
+export function pinPlaceFields(point, placeName, countryFeatures = [], knownCity = null) {
   const country = hasCoords(point) ? countryContainingPoint(point.lat, point.lng, countryFeatures) : null;
   const isCoordsLabel = hasCoords(point) && placeName === formatCoords(point.lat, point.lng);
   return {
     countryCode: country?.code ?? "",
     countryName: country?.name ?? "",
-    city: (!isCoordsLabel && cityFromPlaceName(placeName)) || "",
+    // A search pick knows its locality (its label may be a park); otherwise
+    // placeName is a reverse-geocoded "City, Country".
+    city: knownCity ?? ((!isCoordsLabel && cityFromPlaceName(placeName)) || ""),
   };
 }
 
