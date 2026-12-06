@@ -173,11 +173,16 @@ their orientation, so they stay upright); other photo formats are
 re-encoded to JPEG, or refused if the browser can't. The date and location
 used to place a photo on the globe are still read from the original first.
 MP4/MOV videos lose their location ([src/lib/stripVideoLocation.js](src/lib/stripVideoLocation.js)):
-the location atoms (`©xyz`, `loci`, XMP, Apple's `com.apple.quicktime.location.*`
-values) are blanked in place, so the clip isn't re-encoded and keeps its
-size; its date and camera stay. A clip whose location is still readable
-afterwards is refused. WebM is uploaded as it is (it has no standard
-location field).
+everything in `udta` except camera make/model, software and date (so `©xyz`,
+`loci`, XMP, Samsung `smta` and unknown vendor atoms), Apple's
+`com.apple.quicktime.location.*` values, XMP and Samsung `sefd` boxes are
+blanked in place, and timed metadata tracks that can carry a location
+(iPhone `mebx` with location keys, GoPro `gpmd`, `camm`…) have their samples
+zeroed and the track removed. The clip isn't re-encoded: same size, same
+audio and video data. If a location can't be removed safely (a fragmented
+file, sample tables that don't add up) or is still readable afterwards,
+the upload is refused with a message. WebM is uploaded as it is (it has
+no standard location field).
 
 **Files stored before this** can still carry GPS. Check them (read-only):
 

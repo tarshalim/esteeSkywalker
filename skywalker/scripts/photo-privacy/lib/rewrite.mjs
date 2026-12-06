@@ -89,29 +89,53 @@ export async function videoHasLocation(buffer) {
   if (detectVideoLocation(buffer)) return true;
   const view = (o, l) => new DataView(buffer.buffer, buffer.byteOffset + o, Math.max(0, Math.min(l, buffer.length - o)));
   const meta = await parseVideoContainer(async (o, l) => view(o, l), buffer.length);
-  return meta.lat != null || meta.lng != null;
+  if (meta.lat != null || meta.lng != null) return true;
+  // Anything the cleaner would still clear: vendor atoms, location tracks.
+  // Throws VideoLocationError when a location can't be cleared safely.
+  return (await clearVideoLocationBytes(new Uint8Array(buffer))).cleared > 0;
 }
 
-/** Top-level boxes other than moov / uuid / free, as [type, offset, size]: these must not change. */
-function untouchedBoxes(bytes) {
-  const out = [];
+// Top-level boxes the cleaner may rewrite (and "free", what it turns them into).
+const METADATA_BOXES = new Set(["moov", "uuid", "udta", "meta", "sefd", "free"]);
+const MAX_ZEROED_IN_MDAT = 16 * 1024 * 1024;
+
+/**
+ * Throws unless the only changes are in metadata boxes, or zeroed bytes in
+ * mdat (samples of a removed metadata track). Audio and video data, and
+ * every other box, must be byte-identical.
+ */
+function assertOnlyMetadataChanged(name, original, cleaned) {
+  if (cleaned.length !== original.length) throw new Error(`${name}: size changed; nothing changed.`);
   let off = 0;
-  while (off + 8 <= bytes.length) {
-    let size = bytes.readUInt32BE(off);
-    if (size === 1) size = Number(bytes.readBigUInt64BE(off + 8));
-    else if (size === 0) size = bytes.length - off;
-    if (size < 8) break;
-    const type = bytes.toString("latin1", off + 4, off + 8);
-    if (!["moov", "uuid", "free"].includes(type)) out.push([type, off, size]);
+  let zeroedInMdat = 0;
+  while (off + 8 <= original.length) {
+    let size = original.readUInt32BE(off);
+    if (size === 1) size = Number(original.readBigUInt64BE(off + 8));
+    else if (size === 0) size = original.length - off;
+    if (size < 8 || off + size > original.length) break;
+    const type = original.toString("latin1", off + 4, off + 8);
+    if (type === "mdat") {
+      for (let i = off; i < off + size; i += 1) {
+        if (original[i] === cleaned[i]) continue;
+        if (cleaned[i] !== 0) throw new Error(`${name}: clip data changed; nothing changed.`);
+        zeroedInMdat += 1;
+      }
+    } else if (!METADATA_BOXES.has(type) && !original.subarray(off, off + size).equals(cleaned.subarray(off, off + size))) {
+      throw new Error(`${name}: ${type} box changed; nothing changed.`);
+    }
     off += size;
   }
-  return out;
+  if (off !== original.length && !original.subarray(off).equals(cleaned.subarray(off))) throw new Error(`${name}: trailing bytes changed; nothing changed.`);
+  if (zeroedInMdat > MAX_ZEROED_IN_MDAT) throw new Error(`${name}: too much clip data zeroed; nothing changed.`);
+  return zeroedInMdat;
 }
 
 /**
- * Same as cleanStoredPhoto, for an MP4/MOV clip: its location atoms are
- * blanked in place (src/lib/stripVideoLocation), so the copy has the same
- * length and the same clip data; only moov / XMP bytes differ.
+ * Same as cleanStoredPhoto, for an MP4/MOV clip: its location is blanked in
+ * place (src/lib/stripVideoLocation), so the copy has the same length and
+ * the same audio/video data; only metadata boxes and the zeroed samples of
+ * a removed location track differ. A clip that can't be cleared safely
+ * throws (reported as "error", nothing written).
  */
 export async function cleanStoredVideo(object, { download, upload, backupDir, apply }) {
   const entry = { name: object.name, type: object.type ?? "" };
@@ -127,12 +151,7 @@ export async function cleanStoredVideo(object, { download, upload, backupDir, ap
 
   // Verify the clean copy before anything is written anywhere.
   if (await videoHasLocation(cleaned)) throw new Error(`${object.name}: location still present after clearing; nothing changed.`);
-  if (cleaned.length !== original.length) throw new Error(`${object.name}: size changed; nothing changed.`);
-  const before = untouchedBoxes(original);
-  const after = untouchedBoxes(cleaned);
-  if (JSON.stringify(before) !== JSON.stringify(after) || before.some(([, o, s]) => !original.subarray(o, o + s).equals(cleaned.subarray(o, o + s)))) {
-    throw new Error(`${object.name}: clip data changed; nothing changed.`);
-  }
+  entry.zeroedSampleBytes = assertOnlyMetadataChanged(object.name, original, cleaned);
   entry.cleared = cleared;
   entry.sizeAfter = cleaned.length;
   entry.sha256Cleaned = sha256(cleaned);

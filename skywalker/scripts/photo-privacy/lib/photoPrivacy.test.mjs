@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { jpegWithMetadata } from "../../../src/test/exifFixtures.js";
 import { detectImageMetadata, detectVideoLocation } from "./detect.mjs";
 import { assertPrivateBackupDir, cleanStoredPhoto, cleanStoredVideo, videoHasLocation } from "./rewrite.mjs";
-import { androidMp4, iphoneMov, noLocationMp4 } from "../../../src/test/videoFixtures.js";
+import { MEBX_SAMPLE_RANGE, androidMp4, iphoneMov, mebxMov, noLocationMp4 } from "../../../src/test/videoFixtures.js";
 import { backupAndDelete, referencesTo } from "./orphans.mjs";
 
 describe("backupAndDelete", () => {
@@ -194,6 +194,20 @@ describe("cleanStoredVideo", () => {
     // Everything after moov (the 64-bit mdat) is byte-identical.
     const mdat = original.indexOf("mdat") - 4;
     expect(stored.subarray(mdat).equals(original.subarray(mdat))).toBe(true);
+  });
+
+  it("clears a mebx location track: only the track's samples change in mdat", async () => {
+    store.set("2026-10-22/c.mov", Buffer.from(mebxMov()));
+    const entry = await cleanStoredVideo({ name: "2026-10-22/c.mov", type: "video/quicktime" }, io(false));
+    expect(entry.status).toBe("would-clean");
+    expect(entry.zeroedSampleBytes).toBeGreaterThan(0);
+    expect(entry.zeroedSampleBytes).toBeLessThanOrEqual(MEBX_SAMPLE_RANGE[1]);
+  });
+
+  it("reports a clip it can't clear safely as an error, and writes nothing", async () => {
+    store.set("2026-10-22/d.mov", Buffer.from(mebxMov({ trakOptions: { chunkOffset: 4 } })));
+    await expect(cleanStoredVideo({ name: "2026-10-22/d.mov", type: "video/quicktime" }, io(true))).rejects.toThrow(/can't be removed safely/);
+    expect(uploads).toEqual([]);
   });
 
   it("is safe to re-run: a cleaned clip is skipped", async () => {

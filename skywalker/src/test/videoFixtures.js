@@ -114,6 +114,54 @@ export function everyLocationMp4() {
   ]);
 }
 
+/** Samsung-style: udta with smta (vendor block holding a location string) next to ©xyz, plus a top-level sefd. */
+export function samsungMp4() {
+  const smta = box("smta", u32(0), box("mdln", latin1Bytes("SM-S918B")), box("sgps", latin1Bytes(EIFFEL)));
+  return concat([
+    box("ftyp", latin1Bytes("mp42"), u32(0), latin1Bytes("isommp42")),
+    box("moov", mvhd(), box("udta", smta, udtaString("©mod", "SM-S918B"), udtaString("©xyz", EIFFEL))),
+    box("mdat", fakeMdat()),
+    box("sefd", latin1Bytes("SEFHlocation " + EIFFEL)),
+  ]);
+}
+
+/**
+ * A timed metadata track: hdlr "meta", one sample entry, two samples in one
+ * chunk at `chunkOffset` (absolute). `format` mebx carries keyd keys.
+ */
+export function metadataTrak({ format = "mebx", keys = [], chunkOffset, sampleSizes, wideOffsets = false }) {
+  const keyBoxes = keys.map((k, i) => box(String.fromCharCode(0, 0, 0, i + 1), box("keyd", latin1Bytes("mdta"), enc.encode(k))));
+  const entry = box(format, new Uint8Array(6), u16(1), ...(format === "mebx" ? [box("keys", ...keyBoxes)] : []));
+  const stsd = fullBox("stsd", u32(1), entry);
+  const stsz = fullBox("stsz", u32(0), u32(sampleSizes.length), ...sampleSizes.map(u32));
+  const stsc = fullBox("stsc", u32(1), u32(1), u32(sampleSizes.length), u32(1));
+  const stco = wideOffsets ? fullBox("co64", u32(1), u32(0), u32(chunkOffset)) : fullBox("stco", u32(1), u32(chunkOffset));
+  return box(
+    "trak",
+    box("tkhd", new Uint8Array(84)),
+    box("mdia", box("hdlr", u32(0), u32(0), latin1Bytes("meta"), new Uint8Array(12)), box("minf", box("stbl", stsd, stsz, stsc, stco)))
+  );
+}
+
+const MEBX_SAMPLES = [enc.encode(SYDNEY_OPERA.padEnd(32, "\0")), enc.encode("+33.8570+151.2150+004.000/".padEnd(32, "\0"))];
+
+/**
+ * iPhone-style clip with a mebx timed-metadata location track. mdat comes
+ * first so the sample offsets are known: ftyp (20) + mdat header (8).
+ * `extra` adds more traks; `trakOptions` overrides the location track.
+ */
+export function mebxMov({ keys = ["com.apple.quicktime.location.ISO6709"], format = "mebx", trakOptions = {}, extra = [], tail = [] } = {}) {
+  const ftyp = box("ftyp", latin1Bytes("qt  "), u32(0), latin1Bytes("qt  "));
+  const samples = concat(MEBX_SAMPLES);
+  const mdat = box("mdat", samples, fakeMdat());
+  const chunkOffset = ftyp.length + 8;
+  const trak = metadataTrak({ format, keys, chunkOffset, sampleSizes: MEBX_SAMPLES.map((s) => s.length), ...trakOptions });
+  return concat([ftyp, mdat, box("moov", mvhd(), box("trak", box("tkhd", new Uint8Array(84))), trak, ...extra), ...tail]);
+}
+
+/** Where mebxMov's location samples sit: [offset, length]. */
+export const MEBX_SAMPLE_RANGE = [20 + 8, MEBX_SAMPLES.reduce((n, s) => n + s.length, 0)];
+
 /** A clip with no location at all. */
 export function noLocationMp4() {
   return concat([box("ftyp", latin1Bytes("mp42"), u32(0), latin1Bytes("mp42")), box("moov", mvhd()), box("mdat", fakeMdat())]);

@@ -21,7 +21,7 @@ vi.mock(import("./supabase"), async (importOriginal) => ({
 const { deleteOrphanedMedia, fileToUrl } = await import("./files");
 const { jpegWithMetadata } = await import("../test/exifFixtures");
 const { default: exifr } = await import("exifr");
-const { androidMp4, iphoneMov } = await import("../test/videoFixtures");
+const { androidMp4, iphoneMov, mebxMov, samsungMp4 } = await import("../test/videoFixtures");
 const { extractVideoMetadata } = await import("./videoMeta");
 
 describe("fileToUrl", () => {
@@ -62,6 +62,22 @@ describe("fileToUrl", () => {
     expect(sent.dateTaken).toBe((await extractVideoMetadata(clip)).dateTaken);
     expect(body.size).toBe(clip.size);
     expect(options.contentType).toBe(type || "video/mp4");
+  });
+
+  it("uploads a Samsung clip and an iPhone clip with a location track, both location-free", async () => {
+    for (const [bytes, name] of [[samsungMp4(), "20250423_100000.mp4"], [mebxMov(), "IMG_0003.MOV"]]) {
+      fake.uploaded = [];
+      await fileToUrl(new File([bytes], name, { type: "" }));
+      const sent = new Uint8Array(await fake.uploaded[0].body.arrayBuffer());
+      expect(String.fromCharCode(...sent)).not.toMatch(/[+-]\d{2}\.\d+[+-]\d{3}\.\d+/);
+      expect(sent.length).toBe(bytes.length);
+    }
+  });
+
+  it("refuses a clip whose location track can't be removed safely, and uploads nothing", async () => {
+    const clip = new File([mebxMov({ trakOptions: { chunkOffset: 4 } })], "IMG_0004.MOV", { type: "video/quicktime" });
+    await expect(fileToUrl(clip)).rejects.toThrow(/wasn't uploaded/);
+    expect(fake.uploaded).toEqual([]);
   });
 
   // Over the media bucket's 50 MB file_size_limit: refused before any bytes are sent.

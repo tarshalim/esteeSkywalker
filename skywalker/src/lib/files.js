@@ -1,6 +1,6 @@
 import { supabase, MEDIA_BUCKET, unwrap } from "./supabase";
 import { stripImageMetadata } from "./stripMetadata";
-import { stripVideoLocation } from "./stripVideoLocation";
+import { isIsoBmffVideo, stripVideoLocation, videoLocationLeft } from "./stripVideoLocation";
 import { extractVideoMetadata } from "./videoMeta";
 
 export function fileToDataUrl(file) {
@@ -48,9 +48,11 @@ function validateUpload(file) {
  * by reading it back: a clip whose location is still readable is refused.
  */
 async function stripVideoForUpload(original) {
+  // Throws a user-facing VideoLocationError when a location can't be removed safely.
   const file = await stripVideoLocation(original);
   const left = await extractVideoMetadata(file);
-  if (left.lat != null || left.lng != null) {
+  const remaining = isIsoBmffVideo(file) ? await videoLocationLeft(file) : 0;
+  if (left.lat != null || left.lng != null || remaining > 0) {
     throw new Error("This video's location couldn't be removed, so it wasn't uploaded. Export it without location and try again.");
   }
   return file;
