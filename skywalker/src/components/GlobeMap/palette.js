@@ -2,7 +2,7 @@
 // map's dark dots; places, stories and trip stops keep the app's blue, red
 // and rose.
 
-export const MARKER_PALETTES = {
+const MARKER_PALETTES = {
   light: {
     // Light: a hint of blue, not a fill (the photo heatmap is the star).
     visitedColor: "rgba(59, 130, 246, 0.12)",

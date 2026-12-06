@@ -9,7 +9,7 @@ import { downloadFileName } from "./photoInfo";
 let cached = { url: null, blob: null };
 
 /** The item's original file, fetched once. */
-export async function fetchMediaBlob(url) {
+async function fetchMediaBlob(url) {
   if (cached.url === url && cached.blob) return cached.blob;
   const res = await fetch(url, { mode: "cors" });
   if (!res.ok) throw new Error(`Download failed (${res.status})`);

@@ -28,9 +28,9 @@
  */
 
 /** yyyy-mm-dd */
-export type ISODate = string;
+type ISODate = string;
 /** Full ISO 8601 timestamp */
-export type ISODateTime = string;
+type ISODateTime = string;
 
 /** A place on the globe. Rendered as a pin; holds any number of trips. */
 export interface Location {

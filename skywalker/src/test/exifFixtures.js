@@ -6,7 +6,7 @@ import sharp from "sharp";
  * A real APP1 EXIF segment: IFD0 with Orientation and a GPS pointer, and a
  * GPS IFD at 1°21'N 103°49'E (Singapore-ish), in either byte order.
  */
-export function exifSegment({ little = false, orientation = 6 } = {}) {
+function exifSegment({ little = false, orientation = 6 } = {}) {
   const tiff = new DataView(new ArrayBuffer(140));
   const w16 = (o, v) => tiff.setUint16(o, v, little);
   const w32 = (o, v) => tiff.setUint32(o, v, little);
@@ -35,7 +35,7 @@ export function exifSegment({ little = false, orientation = 6 } = {}) {
 }
 
 /** A JPEG marker segment with text in it. */
-export const textSegment = (marker, text) => {
+const textSegment = (marker, text) => {
   const body = new TextEncoder().encode(text);
   const length = body.length + 2;
   return Uint8Array.from([0xff, marker, length >> 8, length & 0xff, ...body]);

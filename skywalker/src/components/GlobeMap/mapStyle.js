@@ -24,7 +24,7 @@ const PLACE_LABEL = /^label_/;
 const MINOR_LABEL = /^(poi_|highway-name|airport)/;
 
 /** @type {Record<"light"|"dark", PaintRule[]>} */
-export const THEME_RULES = {
+const THEME_RULES = {
   light: [
     { match: /^background$/, paint: { "background-color": "#dcefdc" } },
     // Shaded relief only shows at globe zooms; keep it a faint texture.

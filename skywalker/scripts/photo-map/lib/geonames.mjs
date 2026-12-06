@@ -13,7 +13,7 @@ import path from "node:path";
 import { readZipEntry } from "./zip.mjs";
 import { haversineKm } from "./privacy.mjs";
 
-export const GEONAMES_URL = "https://download.geonames.org/export/dump/cities15000.zip";
+const GEONAMES_URL = "https://download.geonames.org/export/dump/cities15000.zip";
 export const GEONAMES_CREDIT = "Place names: GeoNames (CC BY 4.0)";
 const SEAT_CODES = new Set(["PPLC", "PPLA", "PPLA2"]);
 const NEAREST_TOWN_KM = 30;

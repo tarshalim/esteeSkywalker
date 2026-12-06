@@ -9,7 +9,7 @@
 // No offset or jitter is added here; nothing published is derived from the
 // true position except the rounded value.
 
-export const PUBLIC_DECIMALS = 2;
+const PUBLIC_DECIMALS = 2;
 export const MIN_ZONE_RADIUS_KM = 1;
 
 const EARTH_RADIUS_KM = 6371.0088;

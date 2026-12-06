@@ -9,7 +9,7 @@ import { fileToDataUrl } from "./files";
 //
 // A stroke is { tool, color, size, points: [x0, y0, x1, y1, …] }.
 
-export const DRAWINGS_FOLDER = "drawings";
+const DRAWINGS_FOLDER = "drawings";
 export const PAD_SIZE = { width: 800, height: 560 };
 const EXPORT_SCALE = 2; // stays sharp on retina screens at the sticker's natural size
 const CROP_PADDING = 12; // px of transparent margin kept around the ink
@@ -45,7 +45,7 @@ export function hasInk(strokes) {
 }
 
 /** Draws one stroke as a single smoothed path, so translucent strokes don't darken where segments overlap. */
-export function drawStroke(ctx, { tool, color, size, points }) {
+function drawStroke(ctx, { tool, color, size, points }) {
   if (!points?.length) return;
   const t = DRAWING_TOOLS[tool] ?? DRAWING_TOOLS.pen;
   ctx.save();

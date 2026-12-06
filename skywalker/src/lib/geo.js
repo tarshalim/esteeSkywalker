@@ -54,7 +54,7 @@ export function centroidForCountryCode(code, countryFeatures) {
  * without pointing at a doorstep. Half away from zero; never "-0";
  * null/blank stays as it is.
  */
-export const PUBLIC_COORD_DECIMALS = 2;
+const PUBLIC_COORD_DECIMALS = 2;
 export function roundPublicCoord(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return value ?? null;
   const f = 10 ** PUBLIC_COORD_DECIMALS;

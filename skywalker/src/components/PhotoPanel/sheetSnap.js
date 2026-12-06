@@ -1,7 +1,7 @@
 // Snap points of the phone bottom sheet, as the sheet's downward offset
 // (translateY) inside a container `height` px tall: 0 = full.
 
-export const SNAPS = ["collapsed", "half", "full"];
+const SNAPS = ["collapsed", "half", "full"];
 // Handle + tabs + date title stay visible when collapsed.
 export const COLLAPSED_VISIBLE = 128;
 // A fling faster than this (px/s) goes to the next snap in its direction.

@@ -9,7 +9,7 @@ import { greatCircleCoords } from "./geometry";
 
 // A custom pin that holds blog posts is a story hub: red, larger, and opens
 // GlobeExplorer's quick card.
-export const isStoryPin = (d) => d.kind === "custom" && d.posts?.length > 0;
+const isStoryPin = (d) => d.kind === "custom" && d.posts?.length > 0;
 
 /** "Cusco, Peru" for a stop's tooltip line. */
 const stopPlace = (stop) =>
@@ -54,13 +54,13 @@ export function combinePins(photos, customPins, journeys) {
   ];
 }
 
-export function isSelected(d, { selectedLocationId, selectedCustomPinId, selectedStopId }) {
+function isSelected(d, { selectedLocationId, selectedCustomPinId, selectedStopId }) {
   if (d.kind === "stop") return d.id === selectedStopId;
   if (d.kind === "custom") return d.id === selectedCustomPinId && !selectedStopId;
   return d.id === selectedLocationId;
 }
 
-export function pinColor(d, selection, palette) {
+function pinColor(d, selection, palette) {
   if (d.kind === "stop") return d.id === selection.selectedStopId ? palette.customPinSelected : palette.stopPin;
   if (d.kind === "custom") {
     if (d.id === selection.selectedCustomPinId && !selection.selectedStopId) return palette.customPinSelected;
@@ -69,7 +69,7 @@ export function pinColor(d, selection, palette) {
   return d.id === selection.selectedLocationId ? palette.pinSelected : palette.photoDot;
 }
 
-export function labelColor(d, palette) {
+function labelColor(d, palette) {
   if (d.kind === "stop") return palette.stopPin;
   if (isStoryPin(d)) return palette.blogPin;
   return d.kind === "custom" ? palette.customPin : palette.labelText;

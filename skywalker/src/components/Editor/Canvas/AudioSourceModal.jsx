@@ -21,6 +21,8 @@ const WIDGET_STYLES = [
   { id: "vinyl", label: "Vinyl" },
 ];
 
+const TEXT_INPUT = "w-full text-sm px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 outline-none focus:border-blue-400";
+
 export default function AudioSourceModal({ element, palette, onSave, onClose }) {
   const [tab, setTab] = useState("upload");
   const [url, setUrl] = useState(element.src && element.sourceType !== "upload" ? element.src : "");
@@ -140,7 +142,7 @@ export default function AudioSourceModal({ element, palette, onSave, onClose }) 
           </>
         ) : (
           <input
-            className="w-full text-sm px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 outline-none focus:border-blue-400"
+            className={TEXT_INPUT}
             placeholder="Spotify, YouTube, or a direct ambient-track URL…"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -148,13 +150,13 @@ export default function AudioSourceModal({ element, palette, onSave, onClose }) 
         )}
 
         <input
-          className="w-full mt-3 text-sm px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 outline-none focus:border-blue-400"
+          className={`${TEXT_INPUT} mt-3`}
           placeholder="Track title (optional)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <input
-          className="w-full mt-2 text-sm px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 outline-none focus:border-blue-400"
+          className={`${TEXT_INPUT} mt-2`}
           placeholder="Artist (optional)"
           value={artist}
           onChange={(e) => setArtist(e.target.value)}

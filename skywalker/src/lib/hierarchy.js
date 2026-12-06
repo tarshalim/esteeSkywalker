@@ -160,60 +160,6 @@ export function stopForPost(blog, trip) {
   return (blog?.stopId && trip?.stops?.find((s) => s.id === blog.stopId)) || null;
 }
 
-/**
- * The { continent, country, countryCode } regions a trip covers: its stops',
- * else `fallback` (e.g. its home pin's country, or its posts') for trips
- * without stops. Unique by country, in journey order.
- * @param {Trip} trip
- * @param {{ continent?: string, country?: string, countryCode?: string }[]} [fallback]
- */
-export function tripRegions(trip, fallback = []) {
-  const stops = sortStops(trip?.stops ?? []);
-  const source = stops.some((s) => s.country || s.continent) ? stops : fallback;
-  const seen = new Set();
-  const regions = [];
-  for (const r of source) {
-    const region = { continent: r.continent || "", country: r.country || "", countryCode: r.countryCode || "" };
-    const key = `${region.continent}|${region.countryCode || region.country}`;
-    if ((!region.continent && !region.country) || seen.has(key)) continue;
-    seen.add(key);
-    regions.push(region);
-  }
-  return regions;
-}
-
-/**
- * Trips grouped Continent -> Country, A–Z, each trip under every country it
- * visits (a Chile–Peru–Bolivia trip sits under all three). Trips with no
- * known region go under "" (the caller labels it).
- * @param {Trip[]} trips
- * @param {(trip: Trip) => ReturnType<typeof tripRegions>} regionsOf
- * @returns {{ continent: string, trips: Trip[], countries: { country: string, countryCode: string, trips: Trip[] }[] }[]}
- */
-export function groupTripsByRegion(trips, regionsOf) {
-  const continents = new Map();
-  const add = (map, key, make, trip) => {
-    if (!map.has(key)) map.set(key, make());
-    const group = map.get(key);
-    if (!group.trips.includes(trip)) group.trips.push(trip);
-    return group;
-  };
-  for (const trip of trips) {
-    const regions = regionsOf(trip);
-    for (const r of regions.length > 0 ? regions : [{ continent: "", country: "", countryCode: "" }]) {
-      const continent = add(continents, r.continent, () => ({ continent: r.continent, trips: [], countries: new Map() }), trip);
-      if (r.country || r.countryCode) {
-        add(continent.countries, r.countryCode || r.country, () => ({ country: r.country || r.countryCode, countryCode: r.countryCode, trips: [] }), trip);
-      }
-    }
-  }
-  // Named groups A–Z; the unknown bucket last.
-  const byName = (a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b));
-  return [...continents.values()]
-    .sort((a, b) => byName(a.continent, b.continent))
-    .map((c) => ({ ...c, countries: [...c.countries.values()].sort((a, b) => byName(a.country, b.country)) }));
-}
-
 /** "Kyoto Food Tour · Oct 1 – Oct 9, 2026" */
 export function tripLabel(trip) {
   return `${trip.title} · ${formatDateRange(trip.startDate, trip.endDate)}`;

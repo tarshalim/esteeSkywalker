@@ -28,7 +28,7 @@ const imageData = ({ canvas, ctx }) => ctx.getImageData(0, 0, canvas.width, canv
 const DOT_PAD = 4;
 
 /** Box size (CSS px) of a dot image of this diameter. */
-export const dotBox = (diameter) => diameter + DOT_PAD * 2;
+const dotBox = (diameter) => diameter + DOT_PAD * 2;
 
 /** Stable image name for one dot look. */
 export const dotIconName = (color, diameter, glyph = "") => `dot|${color}|${diameter}|${glyph}`;
@@ -74,7 +74,7 @@ const POINTER_W = 14;
 const PHOTO_PAD = 8; // room for the shadow on the sides and top
 
 /** Box size (CSS px) of a photo pin image; the pointer's tip is at the bottom centre. */
-export const photoPinBox = (diameter) => ({
+const photoPinBox = (diameter) => ({
   width: diameter + PHOTO_PAD * 2,
   height: diameter + PHOTO_PAD + POINTER_H,
 });

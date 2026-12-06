@@ -22,7 +22,7 @@ import { readMediaMeta } from "./mediaMeta";
 export const EMPTY_PLACE_FILTER = { continent: "", country: "", cities: [] };
 
 /** A photo counts as "in" a known city when it was taken within this many km of it. */
-export const NEARBY_CITY_KM = 30;
+const NEARBY_CITY_KM = 30;
 
 /** Case-, accent- and spacing-insensitive key for a city name ("Xi’an " -> "xi'an"). */
 export function cityKey(name) {
@@ -86,7 +86,7 @@ export function stopsForPost(blog, trip) {
 }
 
 /** GPS points of the photos/clips on a post's scrapbook canvas. */
-export function mediaPoints(blog) {
+function mediaPoints(blog) {
   const points = [];
   for (const element of blog.canvas?.elements ?? []) {
     const meta = readMediaMeta(element);

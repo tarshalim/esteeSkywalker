@@ -184,7 +184,7 @@ export function groupPlaces(photos) {
 export const formatItemCount = (n) => `${new Intl.NumberFormat("en").format(n)} item${n === 1 ? "" : "s"}`;
 
 /** How far a photo may be from a post's location to count as from that post. */
-export const POST_MATCH_KM = 50;
+const POST_MATCH_KM = 50;
 
 const toRad = (d) => (d * Math.PI) / 180;
 function kmBetween(a, b) {

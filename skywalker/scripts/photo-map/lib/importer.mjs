@@ -27,7 +27,7 @@ import { publicPosition } from "./privacy.mjs";
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i;
 
 /** Every file under `dir`, as paths relative to it with / separators. Skips dot-files and JSON sidecars. */
-export async function listSourceFiles(dir) {
+async function listSourceFiles(dir) {
   const out = [];
   async function walk(sub) {
     const entries = await readdir(path.join(dir, sub), { withFileTypes: true });

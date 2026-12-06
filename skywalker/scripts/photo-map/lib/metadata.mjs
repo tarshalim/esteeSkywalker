@@ -45,7 +45,7 @@ export function displaySizeFromExif(exif) {
   return turned ? { width: h, height: w } : { width: w, height: h };
 }
 
-export const positionFromExif = (exif) => validPosition(exif?.latitude, exif?.longitude);
+const positionFromExif = (exif) => validPosition(exif?.latitude, exif?.longitude);
 
 /**
  * Takeout stores the time in UTC with no time zone. The local day is
@@ -93,7 +93,7 @@ export function hasTakeoutSidecar(filePath, dirListing) {
 }
 
 /** The Takeout sidecar for a photo, parsed, or null. */
-export async function readTakeoutSidecar(filePath, dirListing = null) {
+async function readTakeoutSidecar(filePath, dirListing = null) {
   const dir = path.dirname(filePath);
   const listing = dirListing ?? (await readdir(dir).catch(() => []));
   const lower = new Map(listing.map((n) => [n.toLowerCase(), n]));

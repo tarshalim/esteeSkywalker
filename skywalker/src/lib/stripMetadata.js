@@ -19,7 +19,7 @@ const EOI = 0xd9;
 // and APP14 (Adobe colour transform) are needed to show the image right.
 const DROP_JPEG_MARKERS = new Set([0xe1, 0xec, 0xed, 0xfe]);
 
-export const isJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === SOI;
+const isJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === SOI;
 
 /** Splits a JPEG into its header segments plus the rest (scan data onwards). */
 function jpegSegments(bytes) {
@@ -131,7 +131,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 // eXIf holds EXIF (GPS); text chunks can hold XMP or free text; tIME is the edit time.
 const DROP_PNG_CHUNKS = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
 
-export const isPng = (b) => b.length > 8 && PNG_SIGNATURE.every((v, i) => b[i] === v);
+const isPng = (b) => b.length > 8 && PNG_SIGNATURE.every((v, i) => b[i] === v);
 
 /** The PNG without EXIF or text chunks. Chunk CRCs are per chunk, so the rest stay valid. */
 export function stripPngMetadata(bytes) {
@@ -151,7 +151,7 @@ export function stripPngMetadata(bytes) {
 
 // --- WebP --------------------------------------------------------------------
 
-export const isWebp = (b) =>
+const isWebp = (b) =>
   b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
 
 /** The WebP without its EXIF and XMP chunks (and their VP8X flags). */
