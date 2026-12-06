@@ -8,11 +8,14 @@
 //   to the same path -> re-downloaded and checked.
 //
 //   node scripts/photo-privacy/strip-existing.mjs --list <objects.json>
-//        [--kind image|video|all] [--only <path,path,…> | --limit <n>] [--apply]
+//        [--kind image|video|all] [--from-audit scripts/.cache/gps-audit.json]
+//        [--only <path,path,…> | --limit <n>] [--apply]
 //        [--backup-dir <folder outside the repo>] [--bucket media]
 //
 // --kind (default image): videos (MP4/MOV) have their location atoms
 // blanked in place, same length and clip data (src/lib/stripVideoLocation).
+// --from-audit: keep only the files audit-gps.mjs flagged with GPS, so
+// --limit 3 means "the first 3 files with GPS".
 //
 // Start with a few: --limit 3 --apply. Writing needs
 // SUPABASE_SERVICE_ROLE_KEY set in this shell only (never in .env).
@@ -29,13 +32,14 @@ import { downloadPublic, projectUrl, serviceUploader } from "./lib/storage.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function parseArgs(argv) {
-  const args = { list: null, bucket: "media", kind: "image", only: null, limit: null, apply: false, backupDir: path.join(os.homedir(), "skywalker-photo-backups") };
+  const args = { list: null, bucket: "media", kind: "image", fromAudit: null, only: null, limit: null, apply: false, backupDir: path.join(os.homedir(), "skywalker-photo-backups") };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--list") args.list = argv[++i];
     else if (a === "--kind") args.kind = argv[++i];
     else if (a === "--bucket") args.bucket = argv[++i];
     else if (a === "--only") args.only = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--from-audit") args.fromAudit = argv[++i];
     else if (a === "--limit") args.limit = Number(argv[++i]);
     else if (a === "--backup-dir") args.backupDir = path.resolve(argv[++i]);
     else if (a === "--apply") args.apply = true;
@@ -57,6 +61,11 @@ async function main() {
   const isVideo = (o) => (o.type ?? "").startsWith("video/");
   const wanted = (o) => ((o.type ?? "").startsWith("image/") && args.kind !== "video") || (isVideo(o) && args.kind !== "image");
   let objects = JSON.parse(await readFile(path.resolve(args.list), "utf8")).filter(wanted);
+  if (args.fromAudit) {
+    // Only files audit-gps.mjs flagged, so --limit counts GPS files, not any files.
+    const flagged = new Set(JSON.parse(await readFile(path.resolve(args.fromAudit), "utf8")).results.filter((r) => r.gps).map((r) => r.file));
+    objects = objects.filter((o) => flagged.has(o.name));
+  }
   if (args.only) objects = objects.filter((o) => args.only.includes(o.name));
   if (Number.isFinite(args.limit)) objects = objects.slice(0, Math.max(0, args.limit));
 
