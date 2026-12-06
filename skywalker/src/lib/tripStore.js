@@ -146,9 +146,9 @@ export async function saveTrip(input) {
 
   if (supabase) {
     const { companions, stops, ...data } = trip;
-    // TODO(§9 #96): pass `is_new: isNew` once 20261203020000_save_trip_edit_guard.sql
-    // is applied; the live 3-argument save_trip still upserts.
-    unwrap(await supabase.rpc("save_trip", { trip: data, companions, stops }));
+    // is_new (20261203020000_save_trip_edit_guard.sql): an edit never
+    // re-creates a trip deleted elsewhere; save_trip raises TRIP_GONE instead.
+    unwrap(await supabase.rpc("save_trip", { trip: data, companions, stops, is_new: isNew }));
     notifyDataChanged("trips");
     return trip;
   }

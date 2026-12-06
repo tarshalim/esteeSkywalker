@@ -88,7 +88,7 @@ triggers copy them back into `data` (see §5).
 |---|---|
 | `section_reaction_counts(p_blog, guest_key)` | `src/lib/commentStore.js:217` |
 | `toggle_section_reaction(p_blog, p_section, p_emoji, guest_key)` | `src/lib/commentStore.js:248` |
-| `save_trip(trip, companions, stops[, is_new])` | `src/lib/tripStore.js:151` (doesn't pass `is_new` yet; see §7) |
+| `save_trip(trip, companions, stops[, is_new])` | `src/lib/tripStore.js:151` (passes `is_new`) |
 | `purge_unconfirmed_signup(target_email)` | `src/pages/Account/Account.jsx:97` |
 | `set_user_role(target, new_role)` | `src/pages/Account/Account.jsx:358` |
 | `reject_account(target)` | `src/pages/Account/Account.jsx:368` |
@@ -420,7 +420,7 @@ live objects were checked first), and `admin_storage_files` was applied that day
 | `20261202010000_admin_storage_files.sql` | yes | yes (applied 2026-12-05) | yes | Settings file manager (`storageUsage.js:41`) works again |
 | `20261203000000_blog_photos_follow_location.sql` | yes, **untracked in git** | yes (recorded 2026-12-05) | **yes** (trigger now fires on `trip_id, location_id`) | applied by hand earlier; history now matches |
 | `20261203010000_location_delete_order.sql` | yes, untracked | yes (recorded 2026-12-05) | yes (`unfile_location_children` + `locations_unfile_children`) | applied by hand |
-| `20261203020000_save_trip_edit_guard.sql` | yes, untracked | yes (recorded 2026-12-05) | yes (live `save_trip` has 4 args, `is_new` default null) | applied by hand. Code still calls it without `is_new`, so it behaves as the old upsert until `tripStore.js:148` TODO is done |
+| `20261203020000_save_trip_edit_guard.sql` | yes, untracked | yes (recorded 2026-12-05) | yes (live `save_trip` has 4 args, `is_new` default null) | applied by hand. Code passes `is_new` since chore/final-cleanup-nas-prep |
 
 Other things that exist **in code or live but not in any migration file**:
 
