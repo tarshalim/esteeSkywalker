@@ -6,7 +6,8 @@ import exifr from "exifr";
 import sharp from "sharp";
 import { jpegWithMetadata } from "../../../src/test/exifFixtures.js";
 import { detectImageMetadata, detectVideoLocation } from "./detect.mjs";
-import { assertPrivateBackupDir, cleanStoredPhoto } from "./rewrite.mjs";
+import { assertPrivateBackupDir, cleanStoredPhoto, cleanStoredVideo, videoHasLocation } from "./rewrite.mjs";
+import { androidMp4, iphoneMov, noLocationMp4 } from "../../../src/test/videoFixtures.js";
 import { backupAndDelete, referencesTo } from "./orphans.mjs";
 
 describe("backupAndDelete", () => {
@@ -135,5 +136,70 @@ describe("cleanStoredPhoto", () => {
     // Restoring = uploading the backup back: the original returns exactly.
     store.set("2026-10-22/gps.jpeg", backup);
     expect(store.get("2026-10-22/gps.jpeg").equals(original)).toBe(true);
+  });
+});
+
+describe("cleanStoredVideo", () => {
+  let dir;
+  let store;
+  let uploads;
+  const io = (apply) => ({
+    download: async (name) => store.get(name),
+    upload: async (name, bytes, contentType) => {
+      uploads.push([name, contentType]);
+      store.set(name, bytes);
+    },
+    backupDir: dir,
+    apply,
+  });
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "video-backup-test-"));
+    uploads = [];
+    store = new Map([
+      ["2026-10-22/a.mov", Buffer.from(iphoneMov())],
+      ["2026-10-22/b.mp4", Buffer.from(androidMp4())],
+      ["2026-10-22/plain.mp4", Buffer.from(noLocationMp4())],
+    ]);
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("only reports without --apply: no backup, no upload, same size", async () => {
+    const entry = await cleanStoredVideo({ name: "2026-10-22/a.mov", type: "video/quicktime" }, io(false));
+    expect(entry).toMatchObject({ status: "would-clean", cleared: 2 });
+    expect(entry.sizeAfter).toBe(entry.sizeBefore);
+    expect(uploads).toEqual([]);
+  });
+
+  it("skips clips without a location", async () => {
+    expect((await cleanStoredVideo({ name: "2026-10-22/plain.mp4", type: "video/mp4" }, io(true))).status).toBe("no-gps");
+    expect(uploads).toEqual([]);
+  });
+
+  it("backs up the exact original, then uploads a location-free copy with the same clip data", async () => {
+    const original = store.get("2026-10-22/b.mp4");
+    expect(await videoHasLocation(original)).toBe(true);
+    const entry = await cleanStoredVideo({ name: "2026-10-22/b.mp4", type: "video/mp4" }, io(true));
+    expect(entry.status).toBe("cleaned");
+    expect(uploads).toEqual([["2026-10-22/b.mp4", "video/mp4"]]);
+
+    const backup = await readFile(path.join(dir, ...entry.backup.split("/")));
+    expect(backup.equals(original)).toBe(true);
+
+    const stored = store.get("2026-10-22/b.mp4");
+    expect(await videoHasLocation(stored)).toBe(false);
+    expect(stored.length).toBe(original.length);
+    // Everything after moov (the 64-bit mdat) is byte-identical.
+    const mdat = original.indexOf("mdat") - 4;
+    expect(stored.subarray(mdat).equals(original.subarray(mdat))).toBe(true);
+  });
+
+  it("is safe to re-run: a cleaned clip is skipped", async () => {
+    await cleanStoredVideo({ name: "2026-10-22/a.mov", type: "video/quicktime" }, io(true));
+    uploads = [];
+    expect((await cleanStoredVideo({ name: "2026-10-22/a.mov", type: "video/quicktime" }, io(true))).status).toBe("no-gps");
+    expect(uploads).toEqual([]);
   });
 });

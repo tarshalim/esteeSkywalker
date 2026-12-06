@@ -1,5 +1,6 @@
-// Backs up and cleans one stored photo. Storage access is injected
-// (download/upload), so this is tested against an in-memory fake.
+// Backs up and cleans one stored photo (cleanStoredPhoto) or MP4/MOV clip
+// (cleanStoredVideo). Storage access is injected (download/upload), so
+// this is tested against an in-memory fake.
 //
 // Order of operations, each step must succeed before the next:
 //   1. download the original;
@@ -17,7 +18,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { readJpegOrientation, stripImageBytes } from "../../../src/lib/stripMetadata.js";
-import { detectImageMetadata } from "./detect.mjs";
+import { clearVideoLocationBytes } from "../../../src/lib/stripVideoLocation.js";
+import { parseVideoContainer } from "../../../src/lib/videoMeta.js";
+import { detectImageMetadata, detectVideoLocation } from "./detect.mjs";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -64,7 +67,11 @@ export async function cleanStoredPhoto(object, { download, upload, backupDir, ap
   entry.sha256Cleaned = sha256(cleaned);
 
   if (!apply) return { ...entry, status: "would-clean" };
+  return backupThenUpload(object, original, cleaned, entry, { upload, backupDir, contentType: object.type || "image/jpeg" });
+}
 
+/** Steps 4 and 5: verified backup of the original, then the clean copy to the same path. */
+async function backupThenUpload(object, original, cleaned, entry, { upload, backupDir, contentType }) {
   const backupPath = path.join(backupDir, "originals", ...object.name.split("/"));
   await mkdir(path.dirname(backupPath), { recursive: true });
   await writeFile(backupPath, original);
@@ -73,6 +80,63 @@ export async function cleanStoredPhoto(object, { download, upload, backupDir, ap
   }
   entry.backup = path.relative(backupDir, backupPath).split(path.sep).join("/");
 
-  await upload(object.name, cleaned, object.type || "image/jpeg");
+  await upload(object.name, cleaned, contentType);
   return { ...entry, status: "cleaned" };
+}
+
+/** Whether a whole video buffer still carries a readable location (byte scan or parsed). */
+export async function videoHasLocation(buffer) {
+  if (detectVideoLocation(buffer)) return true;
+  const view = (o, l) => new DataView(buffer.buffer, buffer.byteOffset + o, Math.max(0, Math.min(l, buffer.length - o)));
+  const meta = await parseVideoContainer(async (o, l) => view(o, l), buffer.length);
+  return meta.lat != null || meta.lng != null;
+}
+
+/** Top-level boxes other than moov / uuid / free, as [type, offset, size]: these must not change. */
+function untouchedBoxes(bytes) {
+  const out = [];
+  let off = 0;
+  while (off + 8 <= bytes.length) {
+    let size = bytes.readUInt32BE(off);
+    if (size === 1) size = Number(bytes.readBigUInt64BE(off + 8));
+    else if (size === 0) size = bytes.length - off;
+    if (size < 8) break;
+    const type = bytes.toString("latin1", off + 4, off + 8);
+    if (!["moov", "uuid", "free"].includes(type)) out.push([type, off, size]);
+    off += size;
+  }
+  return out;
+}
+
+/**
+ * Same as cleanStoredPhoto, for an MP4/MOV clip: its location atoms are
+ * blanked in place (src/lib/stripVideoLocation), so the copy has the same
+ * length and the same clip data; only moov / XMP bytes differ.
+ */
+export async function cleanStoredVideo(object, { download, upload, backupDir, apply }) {
+  const entry = { name: object.name, type: object.type ?? "" };
+  const original = Buffer.from(await download(object.name));
+  entry.sizeBefore = original.length;
+  entry.sha256Original = sha256(original);
+
+  if (!(await videoHasLocation(original))) return { ...entry, status: "no-gps" };
+
+  const { bytes, cleared, hasMoov } = await clearVideoLocationBytes(new Uint8Array(original));
+  if (!hasMoov || cleared === 0) return { ...entry, status: "unsupported-format" };
+  const cleaned = Buffer.from(bytes);
+
+  // Verify the clean copy before anything is written anywhere.
+  if (await videoHasLocation(cleaned)) throw new Error(`${object.name}: location still present after clearing; nothing changed.`);
+  if (cleaned.length !== original.length) throw new Error(`${object.name}: size changed; nothing changed.`);
+  const before = untouchedBoxes(original);
+  const after = untouchedBoxes(cleaned);
+  if (JSON.stringify(before) !== JSON.stringify(after) || before.some(([, o, s]) => !original.subarray(o, o + s).equals(cleaned.subarray(o, o + s)))) {
+    throw new Error(`${object.name}: clip data changed; nothing changed.`);
+  }
+  entry.cleared = cleared;
+  entry.sizeAfter = cleaned.length;
+  entry.sha256Cleaned = sha256(cleaned);
+
+  if (!apply) return { ...entry, status: "would-clean" };
+  return backupThenUpload(object, original, cleaned, entry, { upload, backupDir, contentType: object.type || "video/mp4" });
 }
