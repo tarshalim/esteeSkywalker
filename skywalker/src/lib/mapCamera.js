@@ -1,6 +1,6 @@
 // The app's camera unit is `altitude`: globe radii above the surface, as
-// seen through a 50° vertical-FOV camera (inherited from the app's first,
-// three.js globe). Session cameras, country framing (geo.featureView), the
+// seen through a 50° vertical-FOV reference camera (kept from the app's
+// first globe, so saved views frame the same). Session cameras, country framing (geo.featureView), the
 // picker's presets and every fly-to target use it. MapLibre speaks zoom
 // levels instead; these convert between the two by matching what fills the
 // screen, so each altitude keeps framing the view it always has.
@@ -11,7 +11,7 @@
 // BLEND_FROM and BLEND_TO so zoom stays smooth and monotonic.
 
 const TILE_SIZE = 512; // MapLibre world size at zoom 0, in px
-const LEGACY_TAN_HALF_FOV = Math.tan((50 / 2) * (Math.PI / 180));
+const REFERENCE_TAN_HALF_FOV = Math.tan((50 / 2) * (Math.PI / 180));
 const BLEND_FROM = 0.6;
 const BLEND_TO = 1.5;
 export const MIN_ZOOM = 0.3;
@@ -40,7 +40,7 @@ function effectiveDistance(altitude) {
 export function altitudeToZoom(altitude, stageHeight) {
   const a = Math.max(altitude, 1e-7);
   const h = Math.max(stageHeight, 1);
-  return clamp(Math.log2((Math.PI * h) / (TILE_SIZE * LEGACY_TAN_HALF_FOV * effectiveDistance(a))), MIN_ZOOM, MAX_ZOOM);
+  return clamp(Math.log2((Math.PI * h) / (TILE_SIZE * REFERENCE_TAN_HALF_FOV * effectiveDistance(a))), MIN_ZOOM, MAX_ZOOM);
 }
 
 /**

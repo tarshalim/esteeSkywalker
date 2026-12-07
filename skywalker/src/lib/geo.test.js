@@ -54,7 +54,7 @@ describe("isPointInView", () => {
     expect(isPointInView(null, 10, 10)).toBe(true);
   });
 
-  it("uses the altitude heuristic for the legacy globe", () => {
+  it("falls back to the altitude heuristic when a viewport has no bounds", () => {
     const pov = { lat: 0, lng: 0, altitude: 0.2 };
     expect(isPointInView(pov, 5, 5)).toBe(true);
     expect(isPointInView(pov, 40, 40)).toBe(false);
