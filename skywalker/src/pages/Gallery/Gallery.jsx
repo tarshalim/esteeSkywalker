@@ -194,11 +194,15 @@ export default function Gallery() {
 
   // Throws on failure so the modal can show the error and stay open.
   // The modal may have created a location/trip too, so those lists reload.
-  const handleUploadSubmit = async (photoData) => {
+  // With more files queued (multi-select) the modal stays open for the next one.
+  const handleUploadSubmit = async (photoData, { more = false, added = 1 } = {}) => {
     const created = await createPhoto(photoData);
     const [pins, trips] = await Promise.all([getPins(), getTrips()]);
     setSources((prev) => ({ ...prev, pins, trips, photos: [...prev.photos, created] }));
-    closeUpload(`Added to your gallery · ${photoArea(created) || photoData.countryName}`);
+    if (more) return;
+    closeUpload(
+      added > 1 ? `Added ${added} items to your gallery` : `Added to your gallery · ${photoArea(created) || photoData.countryName}`
+    );
   };
 
   // Drops the one-shot ?upload/pin/trip params so a reload doesn't reopen the

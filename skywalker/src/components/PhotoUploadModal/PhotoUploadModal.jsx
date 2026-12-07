@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { ImagePlus, MapPin } from "lucide-react";
@@ -66,6 +66,10 @@ function AutoFillHint({ value, auto, source, onClear, onRestore }) {
  * quick-create prompt offers one. A photo can also stay unfiled. New
  * locations/trips are created on submit.
  *
+ * Several files can be picked or dropped at once: they queue up and are
+ * reviewed one by one, each with its own EXIF, while the filing choices
+ * (location, trip, post, tags) carry over to the next.
+ *
  * @param {{
  *   pins: import("../../types/hierarchy").Location[],
  *   trips: import("../../types/hierarchy").Trip[],
@@ -73,7 +77,9 @@ function AutoFillHint({ value, auto, source, onClear, onRestore }) {
  *   initialPinId?: ?string,
  *   initialTripId?: ?string,
  *   onClose: () => void,
- *   onSubmit: (photo: object) => Promise<void>,   // throws to keep the modal open
+ *   // Throws to keep the modal open. `more`: files are still queued, so stay open;
+ *   // `added`: photos added in this session, this one included.
+ *   onSubmit: (photo: object, batch: { more: boolean, added: number }) => Promise<void>,
  * }} props
  */
 export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], initialPinId = null, initialTripId = null, onClose, onSubmit }) {
@@ -104,6 +110,11 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
   const [saving, setSaving] = useState(false);
   const [caption, setCaption] = useState("");
   const [tagsText, setTagsText] = useState("");
+  // Multi-select: files waiting after the current one, and how many were added so far.
+  const [queue, setQueue] = useState([]);
+  const [addedCount, setAddedCount] = useState(0);
+  // Loaded from an effect, so loadFile sees the state the previous submit left (new pin/trip ids).
+  const [nextFile, setNextFile] = useState(null);
 
   // The cascade: location ("" unfiled | pin id | NEW_LOCATION) -> trip -> post.
   const [pinChoice, setPinChoice] = useState(initialPinId ?? trips.find((t) => t.id === initialTripId)?.locationId ?? "");
@@ -269,15 +280,49 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
     if (!next && pinChoice === NEW_LOCATION) choosePin("");
   };
 
+  // The first picked file replaces the current one; the rest join the queue.
+  const loadFiles = (fileList) => {
+    const files = Array.from(fileList ?? []);
+    if (files.length === 0) return;
+    const media = files.filter(isUploadableMedia);
+    if (media.length === 0) {
+      setError(files.length === 1 ? "That file isn't an image or video." : "None of those files are images or videos.");
+      return;
+    }
+    loadFile(media[0]);
+    if (media.length > 1) setQueue((prev) => [...prev, ...media.slice(1)]);
+    if (media.length < files.length) {
+      const skipped = files.length - media.length;
+      setError(`Skipped ${skipped} file${skipped === 1 ? "" : "s"} that ${skipped === 1 ? "isn't an image or video" : "aren't images or videos"}.`);
+    }
+  };
+
+  useEffect(() => {
+    if (!nextFile) return;
+    setNextFile(null);
+    locationTouchedRef.current = false;
+    setCaption("");
+    loadFile(nextFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per queued file
+  }, [nextFile]);
+
+  // Move on to the next queued file; false when the queue is empty.
+  const advance = () => {
+    if (queue.length === 0) return false;
+    setNextFile(queue[0]);
+    setQueue(queue.slice(1));
+    return true;
+  };
+
   const handleFilePick = (e) => {
-    loadFile(e.target.files?.[0]);
+    loadFiles(e.target.files);
     e.target.value = ""; // so re-picking the same file fires onChange again
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
     setDragging(false);
-    loadFile(e.dataTransfer.files?.[0]);
+    loadFiles(e.dataTransfer.files);
   };
 
   // "We found photos from Kyoto taken on May 12, 2026. Create a trip?"
@@ -349,7 +394,9 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         blogId: tripId && blogChoice ? blogChoice : null,
         caption: caption.trim(),
         tags: parseTags(tagsText),
-      });
+      }, { more: queue.length > 0, added: addedCount + 1 });
+      setAddedCount((n) => n + 1);
+      advance();
     } catch (err) {
       setError(`Couldn't save: ${errorMessage(err)}`);
     } finally {
@@ -376,7 +423,15 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         exit={{ opacity: 0, scale: 0.94, y: 12 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3>Add a photo or video</h3>
+        <h3>
+          Add photos or videos
+          {queue.length + addedCount > 0 && (
+            <span className="upload-modal-count">
+              {" "}
+              · {addedCount + 1} of {addedCount + 1 + queue.length}
+            </span>
+          )}
+        </h3>
 
         <div
           className={`upload-modal-picker ${dragging ? "is-dragging" : ""}`}
@@ -391,7 +446,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
           {previewUrl ? (
             <MediaView item={{ type: mediaType, url: previewUrl }} alt="Selected upload preview" />
           ) : (
-            <span>{dragging ? "Drop it here" : "Click or drop an image or video"}</span>
+            <span>{dragging ? "Drop them here" : "Click or drop images or videos"}</span>
           )}
           {previewUrl && exifFound && !extracting && (
             <div className="upload-modal-badges">
@@ -411,15 +466,24 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
               </span>
             </div>
           )}
-          <input ref={fileInputRef} type="file" accept="image/*,video/*" hidden onChange={handleFilePick} />
+          <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple hidden onChange={handleFilePick} />
         </div>
 
         {/* One native picker: on phones it already offers Take Photo / Photo Library / Browse. */}
         <div className="upload-modal-sources">
           <button type="button" onClick={() => fileInputRef.current?.click()} disabled={extracting}>
-            <ImagePlus size={16} aria-hidden="true" /> Choose photo or video
+            <ImagePlus size={16} aria-hidden="true" /> {previewUrl ? "Add more photos or videos" : "Choose photos or videos"}
           </button>
         </div>
+
+        {queue.length > 0 && (
+          <p className="upload-modal-status upload-modal-queue">
+            {queue.length} more queued after this one. Location, trip and tags carry over.
+            <button type="button" onClick={advance} disabled={extracting || saving}>
+              Skip this one
+            </button>
+          </p>
+        )}
 
         {extracting && <p className="upload-modal-status">Reading photo metadata…</p>}
         {!extracting && detectedNote && <p className="upload-modal-status">{detectedNote}</p>}
@@ -630,10 +694,10 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
 
         <div className="upload-modal-actions">
           <button type="button" onClick={onClose}>
-            Cancel
+            {addedCount > 0 ? "Done" : "Cancel"}
           </button>
           <button type="button" className="upload-modal-primary" disabled={!canSubmit} onClick={handleSubmit}>
-            {saving ? "Adding…" : "Add to gallery"}
+            {saving ? "Adding…" : queue.length > 0 ? "Add & next" : "Add to gallery"}
           </button>
         </div>
       </motion.div>

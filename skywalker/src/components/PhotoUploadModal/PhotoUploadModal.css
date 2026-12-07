@@ -124,6 +124,34 @@
   margin: 0 0 0.9rem;
 }
 
+.upload-modal-count {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* "3 more queued after this one" + Skip, for a multi-file pick. */
+.upload-modal-queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.upload-modal-queue button {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.upload-modal-queue button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .upload-modal-field {
   display: block;
   margin-bottom: 0.85rem;
