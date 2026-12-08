@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
 import { useTabBarHiddenByView } from "../../lib/tabBar";
@@ -47,15 +47,16 @@ function TabInner({ icon: Icon, label, active, primary = false }) {
   );
 }
 
-const TAB = "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--blue)]";
+const TAB = "flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--blue)]";
 const tabColor = (active) => ({ color: active ? "var(--blue)" : "var(--text-muted)" });
 
 /**
  * Phones (under 768px): the app's main sections as labelled icons along the
  * bottom (navItems.js). Hidden in the editor (App doesn't mount it), a
  * trip's playthrough, the photo viewer and while the keyboard is up.
- * Publishes its height as --tabbar-height, which full-height pages subtract
- * and fixed corner buttons ride above; 0px when there's no bar.
+ * While it shows, it sets data-tabbar="shown" on <html>, and index.css makes
+ * --tabbar-height 56px plus the home indicator (0px otherwise): full-height
+ * pages subtract it and fixed corner buttons ride above it.
  */
 export default function BottomTabBar() {
   const location = useLocation();
@@ -63,25 +64,19 @@ export default function BottomTabBar() {
   const signedIn = Boolean(user);
   const hiddenByView = useTabBarHiddenByView();
   const keyboardOpen = useKeyboardOpen();
-  const ref = useRef(null);
   // No bar at all here: the page gets the whole screen.
   const absent = hidesTabBar(location) || hiddenByView;
+  const shown = !absent && !keyboardOpen;
 
+  // index.css turns this into --tabbar-height (under 768px only).
   useLayoutEffect(() => {
-    const el = ref.current;
+    if (!shown) return undefined;
     const root = document.documentElement;
-    if (!el) return undefined;
-    const publish = () => root.style.setProperty("--tabbar-height", `${el.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(el);
-    window.addEventListener("resize", publish);
+    root.dataset.tabbar = "shown";
     return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", publish);
-      root.style.setProperty("--tabbar-height", "0px");
+      delete root.dataset.tabbar;
     };
-  }, [absent]);
+  }, [shown]);
 
   if (absent) return null;
 
@@ -90,18 +85,20 @@ export default function BottomTabBar() {
 
   return (
     <nav
-      ref={ref}
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-(--z-nav) border-t px-1 pb-[env(safe-area-inset-bottom,0px)] transition-transform duration-150 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-(--z-nav) px-1 pb-[env(safe-area-inset-bottom,0px)] transition-transform duration-150 md:hidden"
       style={{
+        // Exactly what --tabbar-height promises: 56px plus the home indicator
+        // (the top rule is a shadow, so it adds no height).
+        height: "calc(56px + env(safe-area-inset-bottom, 0px))",
         background: "var(--bg-elevated)",
-        borderColor: "var(--border)",
-        // Keyboard up: slide away but keep the space, so the page doesn't jump.
+        boxShadow: "inset 0 1px 0 var(--border)",
+        // Keyboard up: slide away; --tabbar-height drops to 0 meanwhile.
         transform: keyboardOpen ? "translateY(110%)" : undefined,
         visibility: keyboardOpen ? "hidden" : undefined,
       }}
     >
-      <ul className="mx-auto flex max-w-lg items-stretch">
+      <ul className="mx-auto flex h-14 max-w-lg items-stretch">
         {tabs.map((tab) => {
           const active = tab.id === activeId;
           return (

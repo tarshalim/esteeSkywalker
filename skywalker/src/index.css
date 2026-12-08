@@ -77,11 +77,13 @@
      (and 0px on editor routes, where it's hidden); this is first paint only. */
   --nav-bottom: 4.5rem;
 
-  /* Height of the phone's bottom tab bar (BottomTabBar measures it; 0px
-     where there's none: 768px and up, the editor, the photo viewer).
-     Full-height pages subtract it; --bottom-clear is how far fixed corner
-     buttons sit above the screen's bottom edge: the bar, or the iPhone home
-     indicator when there's no bar. */
+  /* Height of the phone's bottom tab bar: 56px plus the iPhone home
+     indicator while the bar shows (under 768px, see the rule below), 0px
+     when it's hidden (768px and up, the editor, the photo viewer, a trip's
+     playthrough, the keyboard up). Everything pinned to the bottom goes
+     through it: full-height pages subtract it; --bottom-clear is how far
+     fixed corner buttons sit above the screen's bottom edge: the bar, or
+     the home indicator when there's no bar. */
   --tabbar-height: 0px;
   --bottom-clear: max(env(safe-area-inset-bottom, 0px), var(--tabbar-height));
   /* The home-indicator gap a full-height page still has to leave itself:
@@ -104,6 +106,13 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* BottomTabBar sets data-tabbar="shown" while the bar is on screen. */
+@media (max-width: 767.98px) {
+  :root[data-tabbar="shown"] {
+    --tabbar-height: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 :root.dark {

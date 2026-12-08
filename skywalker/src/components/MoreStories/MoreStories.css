@@ -152,7 +152,7 @@
 
 @media (max-width: 640px) {
   .more-stories {
-    padding: 0 0 calc(5rem + env(safe-area-inset-bottom));
+    padding: 0 0 calc(5rem + var(--page-safe-bottom));
   }
   .more-stories-inner,
   .more-stories-skeleton {

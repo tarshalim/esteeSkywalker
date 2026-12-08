@@ -58,7 +58,7 @@
 @media (max-width: 640px) {
   .landing-back-to-stories {
     right: 1rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom));
+    bottom: calc(1rem + var(--bottom-clear));
     justify-content: center;
     width: 48px;
     height: 48px;
