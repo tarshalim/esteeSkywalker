@@ -293,6 +293,11 @@
 .trip-env.is-open .trip-pass {
   border-color: var(--border-strong);
 }
+/* An unfolded itinerary: the pass grows to show every stop instead of scrolling. */
+.trip-pass:has(.trip-pass-more[aria-expanded="true"]) {
+  height: auto;
+  min-height: var(--pass-h);
+}
 
 .trip-pass-main {
   display: flex;
@@ -463,7 +468,8 @@
 }
 
 /* Itinerary: the stops on a dotted timeline, one dot per stop. */
-/* Fills what's left of the fixed-height pass; an expanded list scrolls in place. */
+/* Fills what's left of the fixed-height pass. "Read more" unfolds the whole
+   list (the pass grows to fit, no scrollbar) and "Show less" folds it back. */
 .trip-pass-itinerary {
   flex: 1 1 auto;
   min-height: 0;
@@ -472,9 +478,6 @@
   gap: 0.25rem;
   min-width: 0;
   padding: 0.5rem 0.8rem 0.1rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .trip-pass-stops {
