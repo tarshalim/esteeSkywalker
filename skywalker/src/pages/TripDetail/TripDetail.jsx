@@ -7,7 +7,6 @@ import { getBlogs } from "../../lib/blogStore";
 import { getPhotos } from "../../lib/photoStore";
 import { getPins } from "../../lib/pinStore";
 import { collectMedia, openMediaLabel, realCover } from "../../lib/media";
-import { blogPreview } from "../../lib/blogPreview";
 import { allCompanions, sortPostsByJourney, sortStops } from "../../lib/hierarchy";
 import { formatDateRange } from "../../lib/dateFilters";
 import { countryCodeToFlagEmoji } from "../../lib/countries";
@@ -88,7 +87,6 @@ export default function TripDetail() {
     () => sortPostsByJourney(data.blogs.filter((b) => b.tripId === id && b.status === "published"), trip),
     [data.blogs, id, trip]
   );
-  const snippets = useMemo(() => new Map(posts.map((p) => [p.id, blogPreview(p).text])), [posts]);
 
   // Gallery uploads plus the covers/photos/videos inside the trip's posts.
   const media = useMemo(
@@ -259,7 +257,7 @@ export default function TripDetail() {
           (posts.length > 0 ? (
             <div className="trip-detail-grid">
               {posts.map((post, i) => (
-                <BlogCard key={post.id} blog={post} snippet={snippets.get(post.id)} delay={Math.min(i, 8) * 0.05} />
+                <BlogCard key={post.id} blog={post} delay={Math.min(i, 8) * 0.05} />
               ))}
             </div>
           ) : (

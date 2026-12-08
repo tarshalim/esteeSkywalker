@@ -59,6 +59,7 @@ export default function BlogFeed({
     [blogs]
   );
   const { placesById } = useBlogPlaces(published, trips);
+  const tripTitles = useMemo(() => new Map(trips.map((t) => [t.id, t.title])), [trips]);
   const placesOf = useCallback((b) => placesById.get(b.id) ?? [], [placesById]);
   const filter = usePlaceFilter(published, { placesOf, yearsOf: blogYears, timeOf: blogDate });
 
@@ -142,7 +143,12 @@ export default function BlogFeed({
       ) : (
         <div className="blog-feed-grid">
           {visible.map((blog, i) => (
-            <BlogCard key={blog.id} blog={blog} delay={(i % PAGE_SIZE) * 0.06} />
+            <BlogCard
+              key={blog.id}
+              blog={blog}
+              tripName={blog.tripId ? tripTitles.get(blog.tripId) : ""}
+              delay={(i % PAGE_SIZE) * 0.06}
+            />
           ))}
         </div>
       )}

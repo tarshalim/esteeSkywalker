@@ -1,67 +1,100 @@
+import { useId } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, CalendarDays, Luggage, MapPin } from "lucide-react";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
+import CountryFlag from "../CountryFlag/CountryFlag";
+import { countryNameOf } from "../../lib/flags";
 import { formatBlogDate } from "../../lib/dateFilters";
 import { realCover } from "../../lib/media";
 import "./BlogCard.css";
 
 /**
- * Steps a card's location text down as it grows (multi-city or long region
- * names) so it can share one row with the date; anything still too long is
- * ellipsized by the `truncate` wrapper, with the full name in the tooltip.
+ * Long place names wrap (never "…") and step down a little in size so a
+ * multi-part name still fits in two or three lines.
  */
-const locationFontScale = (place) => {
+const placeFontScale = (place) => {
   const len = place.length;
-  if (len <= 18) return "1em";
-  if (len <= 26) return "0.92em";
-  if (len <= 34) return "0.85em";
-  return "0.78em";
+  if (len <= 24) return "1em";
+  if (len <= 40) return "0.93em";
+  return "0.86em";
 };
 
 /**
- * One post as a scrapbook-page card: cover (or placeholder), continent badge,
- * place + date, title, a text snippet and "Read story". Fades up on scroll,
- * staggered by `delay` seconds.
+ * One story as a photo-first card: the cover fills the top edge to edge
+ * (4:3, cropped to fit) with a country chip on it, then the title, the place
+ * and the date. The whole card is one link, named by the title and described
+ * by the place, date, country and trip. Fades up on scroll, staggered by
+ * `delay` seconds.
  *
- * @param {{ blog: object, snippet?: string, delay?: number }} props - `snippet`
- *   defaults to the post's excerpt.
+ * @param {{ blog: object, tripName?: string, delay?: number }} props -
+ *   `tripName` shows a small trip label (leave it out on a trip's own page).
  */
-export default function BlogCard({ blog, snippet = blog.excerpt, delay = 0 }) {
-  const place = blog.location?.name ?? blog.countryName ?? "";
+export default function BlogCard({ blog, tripName = "", delay = 0 }) {
+  const id = useId();
+  const titleId = `${id}-title`;
+  const factsId = `${id}-facts`;
+  const tripId = `${id}-trip`;
+
+  const country = blog.countryName || countryNameOf(blog.countryCode);
+  const place = blog.location?.name || country;
+  const date = formatBlogDate(blog);
+
   return (
     <motion.article
       className="blog-card"
-      initial={{ opacity: 0, y: 28 }}
+      initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.5, delay, ease: "easeOut" }}
+      transition={{ duration: 0.45, delay, ease: "easeOut" }}
     >
-      <Link to={`/blogs/${blog.id}`} className="blog-card-link">
+      <Link
+        to={`/blogs/${blog.id}`}
+        className="blog-card-link"
+        aria-labelledby={titleId}
+        aria-describedby={tripName ? `${factsId} ${tripId}` : factsId}
+      >
         <div className="blog-card-media">
           {realCover(blog.coverImage) ? (
-            <img src={blog.coverImage} alt="" loading="lazy" />
+            // Sized to the 4:3 frame so the card never reflows as the image arrives.
+            <img src={blog.coverImage} alt="" width="400" height="300" loading="lazy" decoding="async" />
           ) : (
-            <CoverPlaceholder variant="blog" seed={blog.id} />
+            <CoverPlaceholder variant="blog" seed={blog.id} compact />
           )}
-          {blog.continent && <span className="blog-card-badge">{blog.continent}</span>}
+          {country && (
+            <span className="blog-card-country" aria-hidden="true">
+              <CountryFlag code={blog.countryCode} size={16} />
+              {country}
+            </span>
+          )}
         </div>
+
         <div className="blog-card-body">
-          <div className="blog-card-meta flex items-center justify-between gap-2 w-full min-w-0">
-            <span className="blog-card-place min-w-0" title={place}>
-              <MapPin size={13} className="shrink-0" />
-              <span className="truncate" style={{ fontSize: locationFontScale(place) }}>
-                {place}
+          {tripName && (
+            <span id={tripId} className="blog-card-trip">
+              <Luggage size={12} aria-hidden="true" />
+              <span className="sr-only">Part of the trip </span>
+              {tripName}
+            </span>
+          )}
+          <h3 id={titleId} className="blog-card-title">
+            {blog.title || "Untitled story"}
+          </h3>
+          <span id={factsId} className="blog-card-facts">
+            {place && (
+              <span className="blog-card-place">
+                <MapPin size={13} aria-hidden="true" />
+                <span style={{ fontSize: placeFontScale(place) }}>
+                  {place}
+                  {country && !place.includes(country) && <span className="sr-only">, {country}</span>}
+                </span>
               </span>
+            )}
+            <span className="blog-card-date">
+              <CalendarDays size={13} aria-hidden="true" />
+              <span>{date}</span>
+              <ArrowRight size={14} className="blog-card-arrow" aria-hidden="true" />
             </span>
-            <span className="blog-card-date shrink-0 whitespace-nowrap">
-              <CalendarDays size={13} className="shrink-0" /> {formatBlogDate(blog)}
-            </span>
-          </div>
-          <h3 className="blog-card-title">{blog.title}</h3>
-          {snippet && <p className="blog-card-excerpt">{snippet}</p>}
-          <span className="blog-card-cta">
-            Read story <ArrowRight size={14} />
           </span>
         </div>
       </Link>
