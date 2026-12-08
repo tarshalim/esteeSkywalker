@@ -115,11 +115,23 @@
   overflow: hidden;
 }
 
-/* Three cards a row on desktop (up to two rows). */
+/* One row of three above phone width; the rest of the six are for the
+   phone's swipe row. display:none also drops them from the reading order. */
 .more-stories-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.5rem;
+}
+@media (min-width: 641px) {
+  .more-stories-row > .blog-card:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* The small "All stories" link under the row. */
+.more-stories-all--small {
+  margin-top: -0.4rem;
+  font-size: 0.82rem;
 }
 
 .more-stories-all {
@@ -142,12 +154,6 @@
 .more-stories-all:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
-}
-
-@media (max-width: 900px) and (min-width: 641px) {
-  .more-stories-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 640px) {

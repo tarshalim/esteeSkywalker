@@ -41,7 +41,8 @@ function NeighbourLink({ story, direction }) {
 /**
  * The footer of a published story page: "Continue the journey" (previous
  * and next story in its trip, plus the whole trip) and "More stories" (up to
- * six related ones, see lib/relatedStories). Nothing is fetched until the
+ * six related ones, see lib/relatedStories; desktop shows the first three in
+ * one row, a phone swipes through all of them). Nothing is fetched until the
  * footer nears the screen; then one slim query loads every published story.
  * Renders nothing when there's no trip and no other story.
  */
@@ -93,8 +94,8 @@ export default function MoreStories({ blog, trip = null }) {
                   <BlogCard key={story.id} blog={story} />
                 ))}
               </div>
-              <Link to="/blogs" className="more-stories-all">
-                See all stories <ArrowRight size={14} aria-hidden="true" />
+              <Link to="/blogs" className="more-stories-all more-stories-all--small">
+                All stories <ArrowRight size={13} aria-hidden="true" />
               </Link>
             </section>
           )}
