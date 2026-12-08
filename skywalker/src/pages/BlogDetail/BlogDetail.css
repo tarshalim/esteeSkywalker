@@ -161,6 +161,11 @@
   padding: 1.5rem;
 }
 
+/* With the related-stories footer below, that footer keeps the room for the music disc. */
+.blog-detail-canvas--footed {
+  margin-bottom: 3.5rem;
+}
+
 /* Author-set block widths are a desktop layout; on a phone they leave
    slivers of content. (!important beats the inline styles.) Two-column text
    boxes are stacked in BlockView.css. */
@@ -196,6 +201,9 @@
     padding: 1.5rem 1.1rem;
     border-radius: 1rem;
     box-shadow: 0 16px 40px var(--shadow-color);
+  }
+  .blog-detail-canvas--footed {
+    margin-bottom: 2.5rem;
   }
   .blog-detail-canvas .block-figure,
   .blog-detail-canvas .block-video,

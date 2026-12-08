@@ -1,5 +1,5 @@
 import { makeId } from "./storage";
-import { supabase } from "./supabase";
+import { supabase, unwrap } from "./supabase";
 import { createCollection } from "./collection";
 import { deleteBlogAudio, getBlogMusic } from "./music";
 import { deleteOrphanedMedia } from "./files";
@@ -82,6 +82,69 @@ export async function getBlogs() {
 }
 
 export const getBlogById = blogs.get;
+
+// What a story card and the related-stories ranking need, and nothing more:
+// no canvas, blocks or music, and of `location` only the name the cards
+// already show (never its point). PostgREST pulls the JSON fields out
+// server-side, so one small query serves every story page.
+const STORY_CARD_SELECT = [
+  "id",
+  "status",
+  "trackX:track_x",
+  "startDate:start_date",
+  "endDate:end_date",
+  "tripId:trip_id",
+  "pinId:location_id",
+  "createdAt:created_at",
+  "title:data->>title",
+  "excerpt:data->>excerpt",
+  "coverImage:data->>coverImage",
+  "continent:data->>continent",
+  "countryCode:data->>countryCode",
+  "countryName:data->>countryName",
+  "city:data->>city",
+  "stopId:data->>stopId",
+  "locationName:data->location->>name",
+  "vibes:data->vibes",
+].join(", ");
+
+/** A stored post (or a slim row) as a story card: `location` carries the name only. */
+function toStoryCard({ locationName, location, ...row }) {
+  const name = locationName ?? location?.name;
+  return {
+    id: row.id,
+    status: row.status,
+    trackX: row.trackX,
+    startDate: row.startDate ?? row.postDate ?? row.date ?? null,
+    endDate: row.endDate ?? null,
+    tripId: row.tripId ?? null,
+    pinId: row.pinId ?? null,
+    createdAt: row.createdAt ?? null,
+    title: row.title ?? "",
+    excerpt: row.excerpt ?? "",
+    coverImage: row.coverImage ?? "",
+    continent: row.continent ?? "",
+    countryCode: row.countryCode ?? "",
+    countryName: row.countryName ?? "",
+    city: row.city ?? "",
+    stopId: row.stopId ?? null,
+    vibes: Array.isArray(row.vibes) ? row.vibes : [],
+    location: name ? { name } : null,
+  };
+}
+
+/**
+ * Every published story as a slim card (see STORY_CARD_SELECT), for the
+ * "Continue the journey" / "More stories" footer. Drafts are filtered here
+ * as well as by RLS, because RLS still shows them to admins.
+ */
+export async function getStoryCards() {
+  if (supabase) {
+    const rows = unwrap(await supabase.from("blogs").select(STORY_CARD_SELECT).eq("status", "published"));
+    return rows.map(toStoryCard);
+  }
+  return (await blogs.list()).filter((b) => b.status === "published").map(toStoryCard);
+}
 
 /**
  * Saves a post: merges into the existing one when `blog.id` matches, else

@@ -1,7 +1,8 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { getBlogById } from "../../lib/blogStore";
+import { getBlogById, isPublished } from "../../lib/blogStore";
 import { getTripById } from "../../lib/tripStore";
 import BlogReader from "../../components/BlogReader/BlogReader";
+import MoreStories from "../../components/MoreStories/MoreStories";
 import VisibilityToggle from "../../components/VisibilityToggle/VisibilityToggle";
 import { useAsync } from "../../hooks/useAsync";
 import { useAuth } from "../../lib/auth";
@@ -37,6 +38,9 @@ export default function BlogDetail() {
     <BlogReader
       blog={blog}
       trip={trip}
+      // Published stories only: a draft open in the owner's view gets no footer.
+      // Keyed by story so moving to another one starts the footer afresh.
+      footer={isPublished(blog) ? <MoreStories key={blog.id} blog={blog} trip={trip} /> : null}
       toolbar={
         <div className="blog-detail-toolbar">
           <button className="blog-detail-back" onClick={() => navigate("/blogs")}>

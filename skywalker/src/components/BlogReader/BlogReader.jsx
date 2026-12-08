@@ -36,9 +36,10 @@ const SECTION_LABELS = {
  * The public reading view of a post: hero, trip badge, scrapbook page and
  * background music. Shared by BlogDetail and the editor's Preview so the
  * preview is exactly what readers get. `toolbar` sits between hero and page;
- * `preview` keeps links from navigating away from unsaved edits.
+ * `footer` after the page (BlogDetail's related stories); `preview` keeps
+ * links from navigating away from unsaved edits.
  */
-export default function BlogReader({ blog, trip = null, toolbar = null, preview = false }) {
+export default function BlogReader({ blog, trip = null, toolbar = null, footer = null, preview = false }) {
   const navigate = useNavigate();
   const music = getBlogMusic(blog);
   const linkLocation = hasCoords(blog.location) && !preview;
@@ -109,7 +110,7 @@ export default function BlogReader({ blog, trip = null, toolbar = null, preview 
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.15 }}
-        className={`blog-detail-canvas ${canvasDoc ? "blog-detail-canvas--scrapbook" : ""}`}
+        className={`blog-detail-canvas ${canvasDoc ? "blog-detail-canvas--scrapbook" : ""} ${footer ? "blog-detail-canvas--footed" : ""}`}
       >
         {/* Canvas-authored posts render as their scrapbook page; older posts keep the block list. */}
         {canvasDoc ? (
@@ -123,6 +124,8 @@ export default function BlogReader({ blog, trip = null, toolbar = null, preview 
           ))
         )}
       </motion.div>
+
+      {footer}
 
       {music && <BackgroundAudioPlayer key={musicKey(music)} music={music} fallbackTitle={blog.title} />}
     </div>

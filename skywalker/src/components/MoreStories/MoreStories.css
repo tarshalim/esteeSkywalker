@@ -1,0 +1,213 @@
+/* Story page footer: on the page itself (same background, no panel), below a
+   quiet divider. Its bottom padding keeps clear of the fixed music disc. */
+.more-stories {
+  padding: 0 1.5rem 6rem;
+  color: var(--text);
+}
+
+.more-stories-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+}
+
+.more-stories-skeleton {
+  max-width: 1080px;
+  margin: 0 auto;
+  height: 24rem;
+  border-top: 1px solid var(--border);
+}
+
+.more-stories-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.more-stories-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  color: var(--text);
+}
+.more-stories-sub {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.more-stories-sub strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Previous on the left, next on the right; stacked on a phone. */
+.more-stories-neighbours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.more-stories-neighbour {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 44px;
+  padding: 0.6rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.more-stories-neighbour:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
+}
+.more-stories-neighbour--next {
+  grid-column: 2;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.more-stories-thumb {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 72px;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+.more-stories-thumb img,
+.more-stories-thumb .cover-ph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.more-stories-neighbour-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.more-stories-neighbour-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.more-stories-neighbour--next .more-stories-neighbour-label {
+  align-self: flex-end;
+}
+.more-stories-neighbour-title {
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Three cards a row on desktop (up to two rows). */
+.more-stories-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.more-stories-all {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.more-stories-all:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Same ring as the shared story card's. */
+.more-stories-neighbour:focus-visible,
+.more-stories-all:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .more-stories-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .more-stories {
+    padding: 0 0 calc(5rem + env(safe-area-inset-bottom));
+  }
+  .more-stories-inner,
+  .more-stories-skeleton {
+    margin: 0 1rem;
+  }
+  .more-stories-inner {
+    padding-top: 2rem;
+    gap: 2.25rem;
+  }
+  .more-stories-head h2 {
+    font-size: 1.15rem;
+  }
+
+  .more-stories-neighbours {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .more-stories-neighbour--next {
+    grid-column: auto;
+  }
+  .more-stories-spacer {
+    display: none;
+  }
+  .more-stories-thumb {
+    flex-basis: 72px;
+    width: 72px;
+    height: 54px;
+  }
+
+  /* A swipeable row that runs to the screen edges, one card and a peek of the next. */
+  .more-stories-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 72%;
+    gap: 0.9rem;
+    margin: 0 -1rem;
+    /* Room around the cards for their hover lift and focus ring. */
+    padding: 0.4rem 1rem 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 1rem;
+    scrollbar-width: none;
+  }
+  .more-stories-row::-webkit-scrollbar {
+    display: none;
+  }
+  .more-stories-row > .blog-card {
+    scroll-snap-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-stories-neighbour {
+    transition: none;
+  }
+}
