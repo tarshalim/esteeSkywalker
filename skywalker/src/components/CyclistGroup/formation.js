@@ -10,7 +10,9 @@ export const RIDE_SPACING = 0.45;
 export const FORMATION = [
   { rider: "mum", offset: RIDE_SPACING, lift: 0 },
   { rider: "isaac", offset: 0, lift: 0.08, startTurn: 0 },
-  { rider: "tarsha", offset: -RIDE_SPACING, lift: 0.16, startTurn: 2.2 },
+  // A quarter of a pedal stroke out of step with Isaac (her far crank sits at 225°, his at
+  // 150°; 165° puts hers at 60°), so their legs never move together.
+  { rider: "tarsha", offset: -RIDE_SPACING, lift: 0.16, startTurn: (165 * Math.PI) / 180 },
 ];
 
 /** How far the front of the group reaches ahead of its anchor, in rider widths. */
