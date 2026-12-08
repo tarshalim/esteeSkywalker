@@ -11,6 +11,15 @@ import { stopPinsOf } from "../../lib/hierarchy";
 export const VIEW_MODES = ["all", "trips", "places"];
 export const DEFAULT_VIEW_MODE = "all";
 
+/**
+ * Grid: every photo as a square-tile grid over the stage (/globe?view=grid).
+ * Not a map mode: it lives in the URL, so links and the old /gallery address
+ * can open it, and the map keeps whichever mode it was in underneath.
+ */
+export const GRID_MODE = "grid";
+/** The switch on /globe: the map modes, then Grid. */
+export const STANDALONE_MODES = [...VIEW_MODES, GRID_MODE];
+
 export const isViewMode = (value) => VIEW_MODES.includes(value);
 
 /** What each mode puts on the globe. */

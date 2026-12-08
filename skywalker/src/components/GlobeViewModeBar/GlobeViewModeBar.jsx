@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Layers, MapPin, Route, Ticket } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, Layers, MapPin, Route, Ticket } from "lucide-react";
 import { formatDateRange } from "../../lib/dateFilters";
 import { VIEW_MODES } from "./viewModes";
 import "./GlobeViewModeBar.css";
@@ -9,6 +9,7 @@ const MODE_META = {
   all: { label: "All", icon: Layers, hint: "Places, trips and photos together" },
   trips: { label: "Trips", icon: Route, hint: "Trip routes, one journey at a time" },
   places: { label: "Places", icon: MapPin, hint: "Every place you've pinned, without routes" },
+  grid: { label: "Grid", icon: LayoutGrid, hint: "Every photo, newest first" },
 };
 
 const rise = {
@@ -24,14 +25,17 @@ const rise = {
  * only). In Trips view a stepper above it pages through the trips on the
  * globe: the arrows frame each route, the middle opens its story card.
  *
- * @param {"all"|"trips"|"places"} mode
+ * On /globe a fourth option, Grid, swaps the map for every photo in a grid.
+ *
+ * @param {"all"|"trips"|"places"|"grid"} mode
+ * @param {string[]} modes - the options offered, in order (default: the map modes)
  * @param {function(string)} onModeChange
  * @param {{ trip: object }[]} trips - from tripsOnGlobe
  * @param {?string} activeTripId - the trip the stepper is on (null: none yet)
  * @param {function(number)} onStep - -1 / +1
  * @param {function(object)} onOpenTrip - an entry of `trips`
  */
-export default function GlobeViewModeBar({ mode, onModeChange, trips, activeTripId, onStep, onOpenTrip }) {
+export default function GlobeViewModeBar({ mode, modes = VIEW_MODES, onModeChange, trips, activeTripId, onStep, onOpenTrip }) {
   const groupRef = useRef(null);
   const index = trips.findIndex((t) => t.trip.id === activeTripId);
   const active = index >= 0 ? trips[index] : null;
@@ -41,7 +45,7 @@ export default function GlobeViewModeBar({ mode, onModeChange, trips, activeTrip
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    const next = VIEW_MODES[(VIEW_MODES.indexOf(mode) + step + VIEW_MODES.length) % VIEW_MODES.length];
+    const next = modes[(modes.indexOf(mode) + step + modes.length) % modes.length];
     onModeChange(next);
     groupRef.current?.querySelector(`[data-mode="${next}"]`)?.focus();
   };
@@ -95,7 +99,7 @@ export default function GlobeViewModeBar({ mode, onModeChange, trips, activeTrip
       </AnimatePresence>
 
       <div ref={groupRef} className="globe-view-mode-bar" role="radiogroup" aria-label="View the globe by" onKeyDown={handleKeyDown}>
-        {VIEW_MODES.map((id) => {
+        {modes.map((id) => {
           const { label, icon: Icon, hint } = MODE_META[id];
           const checked = id === mode;
           return (
@@ -106,6 +110,7 @@ export default function GlobeViewModeBar({ mode, onModeChange, trips, activeTrip
               aria-checked={checked}
               tabIndex={checked ? 0 : -1}
               data-mode={id}
+              data-tour={id === "grid" ? "globe-grid" : undefined}
               className={`globe-view-mode${checked ? " is-active" : ""}`}
               onClick={() => onModeChange(id)}
               title={hint}

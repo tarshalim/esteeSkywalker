@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isViewMode, modeLayers, tripFlyTarget, tripsOnGlobe } from "./viewModes";
+import { GRID_MODE, STANDALONE_MODES, isViewMode, modeLayers, tripFlyTarget, tripsOnGlobe } from "./viewModes";
 
 const stop = (id, lat, lng, startDate = "2024-01-01") => ({ id, lat, lng, startDate, endDate: startDate, locationName: id });
 const trip = (id, startDate, stops) => ({ id, title: id, startDate, stops, posts: [] });
@@ -8,6 +8,12 @@ describe("modes", () => {
   it("knows its modes", () => {
     expect(isViewMode("trips")).toBe(true);
     expect(isViewMode("nope")).toBe(false);
+  });
+
+  it("offers Grid on /globe only, as a view rather than a map mode", () => {
+    expect(STANDALONE_MODES).toEqual(["all", "trips", "places", GRID_MODE]);
+    // Restoring a saved map mode never lands on Grid: it lives in the URL.
+    expect(isViewMode(GRID_MODE)).toBe(false);
   });
 
   it("splits routes from places", () => {

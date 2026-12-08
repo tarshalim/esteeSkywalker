@@ -1,0 +1,149 @@
+/* The globe's Grid mode: covers the stage (the map stays mounted beneath it,
+   so switching back is instant). Clears the place filter along the top and
+   the mode switch along the bottom. */
+.photo-grid {
+  position: absolute;
+  inset: 0;
+  /* Over the map, under the place filter, corner buttons and mode switch. */
+  z-index: calc(var(--z-hud) - 1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 72px 12px calc(96px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Phones: the mode switch rides higher (GlobeViewModeBar.css). */
+@media (max-width: 639.98px) {
+  .photo-grid {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.globe-explorer--has-place-filter .photo-grid {
+  padding-top: 112px;
+}
+
+.photo-grid-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 1100px;
+  margin: 0 auto 8px;
+}
+
+.photo-grid-title {
+  margin: 0 auto 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.photo-grid-count {
+  margin-left: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.photo-grid-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.photo-grid-upload:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.photo-grid-empty {
+  max-width: 1100px;
+  margin: 24px auto;
+  color: var(--text-muted);
+}
+
+.photo-grid-group {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.photo-grid-month {
+  margin: 16px 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+/* Square tiles, thin gaps: three across on a 360px phone, more as it widens. */
+.photo-grid-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 3px;
+}
+
+@media (min-width: 768px) {
+  .photo-grid {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .photo-grid-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 4px;
+  }
+}
+
+.photo-grid-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+
+.photo-grid-tile img,
+.photo-grid-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Drawn over the neighbouring tiles, not clipped by them. */
+.photo-grid-tile:focus-visible {
+  z-index: 1;
+  overflow: visible;
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.photo-grid-tile:focus-visible img {
+  border-radius: 6px;
+}
+
+.photo-grid-video {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.6);
+  color: #ffffff;
+}

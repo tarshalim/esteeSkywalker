@@ -18,8 +18,20 @@ import TripDialog from "../TripPicker/TripDialog";
 import AddStopPopover from "../AddStopPopover/AddStopPopover";
 import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
 import GlobeViewModeBar from "../GlobeViewModeBar/GlobeViewModeBar";
-import { DEFAULT_VIEW_MODE, isViewMode, modeLayers, tripFlyTarget, tripsOnGlobe } from "../GlobeViewModeBar/viewModes";
-import { getPhotos } from "../../lib/photoStore";
+import {
+  DEFAULT_VIEW_MODE,
+  GRID_MODE,
+  STANDALONE_MODES,
+  VIEW_MODES,
+  isViewMode,
+  modeLayers,
+  tripFlyTarget,
+  tripsOnGlobe,
+} from "../GlobeViewModeBar/viewModes";
+import PhotoGrid from "../PhotoGrid/PhotoGrid";
+import PhotoUploadModal from "../PhotoUploadModal/PhotoUploadModal";
+import { createPhoto, getPhotos } from "../../lib/photoStore";
+import { photoArea } from "../../lib/photoPlace";
 import { collectMedia } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
 import { allCompanions, stopHasCoords, stopPinsOf, tripContinents, tripCountries } from "../../lib/hierarchy";
@@ -508,13 +520,22 @@ export default function GlobeExplorer({
   }, [viewMode, selectedStop, focusedTripId, tripList]);
 
   const handleViewModeChange = useCallback((mode) => {
+    // Grid lives in the URL (/globe?view=grid); the map's own mode is kept for
+    // when Grid closes. Replace, not push: switching views isn't a new page.
+    if (mode === GRID_MODE) {
+      navigate({ search: `?view=${GRID_MODE}` }, { replace: true });
+      setSelectedCustomPinId(null);
+      setSelectedStopId(null);
+      return;
+    }
+    if (new URLSearchParams(location.search).get("view") === GRID_MODE) navigate({ search: "" }, { replace: true });
     setViewMode(mode);
     setFocusedTripId(null);
     // Drop selections the new view no longer draws: photo spots in Trips,
     // stop focus in Places (the location's card stays open).
     if (mode === "trips") setSelectedLocationId(null);
     if (mode === "places") setSelectedStopId(null);
-  }, []);
+  }, [navigate, location.search]);
 
   // Open a trip's story card at its first stop (flies there, sheet-aware).
   const handleOpenTrip = useCallback((entry) => handleStopClick(entry.stops[0]), [handleStopClick]);
@@ -845,6 +866,74 @@ export default function GlobeExplorer({
     openedPlacesRef.current = false;
   }, [navigate]);
 
+  // ---- Grid: /globe?view=grid, every photo in one grid (it replaced the
+  // Gallery page; /gallery redirects here with its query kept).
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const isGrid = variant === "standalone" && params.get("view") === GRID_MODE;
+  // ?trip= (a trip page's "Add photos", an old gallery link) starts filtered to that trip.
+  const [gridTrip, setGridTrip] = useState(() => params.get("trip") ?? "");
+  // The map's place/year filter and the navbar search narrow the grid too;
+  // the search also reaches captions, tags and story titles, as on the Gallery.
+  const gridPhotos = useMemo(
+    () =>
+      isGrid
+        ? photos.filter(
+            (p) =>
+              (!placeFilterActive || matchesPlace([photoPlace(p)], photoYears(p))) &&
+              (!pinQuery ||
+                matchesQuery(pinQuery, photoArea(p), p.locationName, p.countryName, p.continent, p.caption, p.tags, blogsById.get(p.blogId)?.title))
+          )
+        : [],
+    [isGrid, photos, placeFilterActive, matchesPlace, photoPlace, pinQuery, blogsById]
+  );
+  const handleGridOpen = useCallback((photo, list) => {
+    setLightboxPhoto(photo);
+    setLightboxList(list);
+  }, []);
+  // ?photo=<id> opens that photo once it has loaded (once per link).
+  const openedPhotoRef = useRef(null);
+  const photoParam = isGrid ? params.get("photo") : null;
+  useEffect(() => {
+    if (!photoParam || openedPhotoRef.current === photoParam) return;
+    const photo = gridPhotos.find((p) => p.id === photoParam);
+    if (!photo) return;
+    openedPhotoRef.current = photoParam;
+    handleGridOpen(photo, gridPhotos);
+  }, [photoParam, gridPhotos, handleGridOpen]);
+
+  // Owners upload from Grid. ?upload=1&pin=…&trip=… (a location card's or a
+  // trip page's "Add photos") opens the dialog filed under that place/trip.
+  const wantsUpload = isGrid && params.get("upload") === "1";
+  const [showUpload, setShowUpload] = useState(false);
+  useEffect(() => {
+    if (canEdit && wantsUpload) setShowUpload(true);
+  }, [canEdit, wantsUpload]);
+  // Drops the one-shot upload params so a reload doesn't reopen the dialog;
+  // `flash` shows a toast (FlashToast).
+  const closeUpload = useCallback(
+    (flash) => {
+      setShowUpload(false);
+      const next = new URLSearchParams(location.search);
+      ["upload", "pin", "trip"].forEach((key) => next.delete(key));
+      const search = next.toString();
+      navigate({ search: search ? `?${search}` : "" }, { replace: true, state: typeof flash === "string" ? { flash } : undefined });
+    },
+    [location.search, navigate]
+  );
+  // Throws on failure so the dialog can show the error and stay open. With
+  // more files queued it stays open for the next one. The dialog may have
+  // made a location or trip too, so everything reloads.
+  const handleUploadSubmit = useCallback(
+    async (photoData, { more = false, added = 1 } = {}) => {
+      const created = await createPhoto(photoData);
+      setGalleryItems((prev) => [...prev, created]);
+      loadStories();
+      if (more) return;
+      closeUpload(added > 1 ? `Added ${added} photos` : `Added to your photos · ${photoArea(created) || photoData.countryName}`);
+    },
+    [loadStories, closeUpload]
+  );
+
   const { showHeatmap, setShowHeatmap, focusPlace } = photoMap;
   // Shared by the globe's "…" menu and the Places screen's.
   const viewMenuItems = useMemo(
@@ -956,7 +1045,7 @@ export default function GlobeExplorer({
     (trip = null) =>
       runCardAction("Opening…", async () => {
         const pin = await materializeSelected();
-        navigate(`/gallery?upload=1&${hierarchyQuery(pin, trip)}`);
+        navigate(`/globe?view=${GRID_MODE}&upload=1&${hierarchyQuery(pin, trip)}`);
       }),
     [runCardAction, materializeSelected, navigate]
   );
@@ -1012,24 +1101,24 @@ export default function GlobeExplorer({
 
   // On phones the card is a bottom sheet; the dock (and the homepage's
   // "Back to stories" button) step aside for it in CSS, keyed on this class.
-  const isCardOpen = Boolean(selectedStoryPin && !pendingPin);
+  const isCardOpen = Boolean(selectedStoryPin && !pendingPin) && !isGrid;
   const showPlaceFilter = placeFilter.options.continents.length > 0;
 
   return (
     <div
       className={`globe-explorer globe-explorer--${variant}${showGallery ? "" : " globe-explorer--no-gallery"}${
         isCardOpen ? " globe-explorer--card-open" : ""
-      }${showPlaceFilter ? " globe-explorer--has-place-filter" : ""}`}
+      }${showPlaceFilter ? " globe-explorer--has-place-filter" : ""}${isGrid ? " globe-explorer--grid" : ""}`}
     >
       {/* Phones: Places covers the map, so it's out of reach (inert) meanwhile. */}
       <div ref={stageRef} className="globe-explorer-stage" data-tour="globe" inert={(isPlacesOpen && !isDesktop) || undefined}>
         <GlobeControls
           onBack={variant === "standalone" ? handleBack : null}
-          zoomedIn={isZoomedIn}
+          zoomedIn={isZoomedIn && !isGrid}
           onZoomOut={handleZoomOut}
-          menuItems={variant === "standalone" ? menuItems : null}
+          menuItems={variant === "standalone" && !isGrid ? menuItems : null}
           menuHidden={isCardOpen}
-          onRecenter={hasPhotoMap ? handleRecenter : null}
+          onRecenter={hasPhotoMap && !isGrid ? handleRecenter : null}
         />
         <PhotoMapStatus status={photoMap.status} />
         {showPlaceFilter && (
@@ -1041,20 +1130,22 @@ export default function GlobeExplorer({
             className="globe-place-filter place-filter--overlay"
           />
         )}
-        <div className="globe-pin-dock" data-tour="pin-dock">
-          <PinDropButton
-            isPlacingPin={isPlacingPin}
-            onTogglePlacingPin={handleToggleClickMode}
-            onDropAt={handlePinDragDrop}
-            coordsAt={coordsAtClientPoint}
-          />
-          <PinModeControls
-            isClickMode={isPlacingPin}
-            onToggleClickMode={handleToggleClickMode}
-            canPlace={canPlacePin}
-            onLocated={handleLocated}
-          />
-        </div>
+        {!isGrid && (
+          <div className="globe-pin-dock" data-tour="pin-dock">
+            <PinDropButton
+              isPlacingPin={isPlacingPin}
+              onTogglePlacingPin={handleToggleClickMode}
+              onDropAt={handlePinDragDrop}
+              coordsAt={coordsAtClientPoint}
+            />
+            <PinModeControls
+              isClickMode={isPlacingPin}
+              onToggleClickMode={handleToggleClickMode}
+              canPlace={canPlacePin}
+              onLocated={handleLocated}
+            />
+          </div>
+        )}
         <ErrorBoundary
           resetKey={location.pathname}
           fallback={<div className="globe-explorer-fallback">The 3D globe couldn&rsquo;t load on this device.</div>}
@@ -1082,7 +1173,7 @@ export default function GlobeExplorer({
             showBorders={prefs.showBorders}
             showGrid={prefs.showGrid}
             showAtmosphere={prefs.showAtmosphere}
-            autoRotate={prefs.autoRotate && !shownStopPrompt}
+            autoRotate={prefs.autoRotate && !shownStopPrompt && !isGrid}
             isPlacingPin={isPlacingPin}
             pendingPin={pendingPin ?? shownStopPrompt}
             flyToTarget={flyTarget}
@@ -1101,8 +1192,21 @@ export default function GlobeExplorer({
             loading={storiesLoading}
           />
         </ErrorBoundary>
+        {isGrid && (
+          <PhotoGrid
+            photos={gridPhotos}
+            trips={trips}
+            blogsById={blogsById}
+            tripFilter={gridTrip}
+            onTripFilterChange={setGridTrip}
+            onOpen={handleGridOpen}
+            onUpload={canEdit ? () => setShowUpload(true) : null}
+            loading={storiesLoading}
+          />
+        )}
         <GlobeViewModeBar
-          mode={viewMode}
+          mode={isGrid ? GRID_MODE : viewMode}
+          modes={variant === "standalone" ? STANDALONE_MODES : VIEW_MODES}
           onModeChange={handleViewModeChange}
           trips={tripList}
           activeTripId={activeTripId}
@@ -1155,7 +1259,7 @@ export default function GlobeExplorer({
         )}
       </div>
 
-      {showGallery && (
+      {showGallery && !isGrid && (
         <PhotoPanel
           photoMap={photoMap}
           stories={storiesProps}
@@ -1204,6 +1308,20 @@ export default function GlobeExplorer({
             onSave={handleSaveTrip}
             onDelete={tripDialog.trip ? handleDeleteTrip : null}
             onCancel={() => setTripDialog(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showUpload && canEdit && !storiesLoading && (
+          <PhotoUploadModal
+            pins={customPins}
+            trips={trips}
+            blogs={blogs}
+            initialPinId={params.get("pin")}
+            initialTripId={params.get("trip")}
+            onClose={closeUpload}
+            onSubmit={handleUploadSubmit}
           />
         )}
       </AnimatePresence>
