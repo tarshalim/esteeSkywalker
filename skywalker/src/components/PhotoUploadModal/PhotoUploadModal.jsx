@@ -71,7 +71,7 @@ function useObjectUrl(file) {
 }
 
 /**
- * "+ Add Media" flow for the Gallery: picks (or drops) a file, extracts EXIF
+ * "Add Photos" flow for the globe's Grid: picks (or drops) a file, extracts EXIF
  * date/time, GPS and camera client-side (src/lib/exif.js), resolves GPS to a
  * country via point-in-polygon against countries.geojson (src/lib/geo.js)
  * and to a "City, Country" name via Photon (src/lib/geocode.js), and falls
@@ -688,7 +688,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
             <label className="upload-modal-field">
               <span>Attach to</span>
               <Select value={blogChoice} onChange={(e) => setBlogChoice(e.target.value)}>
-                <option value="">Standalone in the trip gallery</option>
+                <option value="">Not in a story (just the trip&rsquo;s photos)</option>
                 {tripPosts.map((post) => (
                   <option key={post.id} value={post.id}>
                     Story: {post.title}
@@ -826,7 +826,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
             {addedCount > 0 ? "Done" : "Cancel"}
           </button>
           <button type="button" className="upload-modal-primary" disabled={!canSubmit} onClick={handleSubmit}>
-            {saving ? "Adding…" : queue.length > 0 ? "Add & next" : "Add to gallery"}
+            {saving ? "Adding…" : queue.length > 0 ? "Add & next" : "Add to photos"}
           </button>
         </div>
       </motion.div>

@@ -84,7 +84,7 @@ export function summarizeFiles(files) {
 /** Singular noun per file kind. */
 export const KIND_NAME = { photo: "photo", video: "video", audio: "audio file", drawing: "drawing", other: "file" };
 /** What each referencing record is called in the UI. */
-export const REF_LABEL = { blog: "Post", trip: "Trip", gallery: "Gallery", location: "Pin", template: "Template" };
+export const REF_LABEL = { blog: "Post", trip: "Trip", gallery: "Photos", location: "Pin", template: "Template" };
 
 /** Confirm text for deleting files, naming what will show a missing file afterwards. */
 export function deleteConfirmText(files) {

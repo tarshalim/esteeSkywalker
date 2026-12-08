@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, FileQuestion, Film, Image as ImageIcon, Music, PenTool, Trash2 } from "lucide-react";
 import { KIND_NAME, REF_LABEL, formatBytes, publicFileUrl, summarizeFiles } from "../../lib/storageUsage";
+import { PHOTOS_PATH } from "../../components/Nav/navItems";
 
 const KIND_META = {
   photo: { one: KIND_NAME.photo, icon: ImageIcon },
@@ -15,7 +16,7 @@ const KIND_ORDER = ["photo", "video", "audio", "drawing", "other"];
 const REF_LINK = {
   blog: (id) => `/blogs/edit/${id}`,
   trip: (id) => `/trips/${id}`,
-  gallery: () => "/gallery",
+  gallery: () => PHOTOS_PATH,
   location: () => "/globe",
   template: (id) => `/blogs/new?template=${encodeURIComponent(id)}`,
 };

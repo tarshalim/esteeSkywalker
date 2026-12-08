@@ -6,7 +6,7 @@ import { useLocation } from "react-router-dom";
  * the input; the page owns what a query means. A page opts in with
  * `usePageSearch`, handing over its placeholder, live dropdown results and
  * what picking one does. Pages without a handler keep the old behaviour:
- * submitting jumps to /gallery?q=.
+ * submitting looks through the photos (/globe?view=grid&q=).
  *
  * @typedef {{
  *   id: string,
