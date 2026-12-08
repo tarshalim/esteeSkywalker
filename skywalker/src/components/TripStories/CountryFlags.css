@@ -1,0 +1,32 @@
+.country-flags {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  /* Size every flag from the surrounding text: 1em tall, 4:3. */
+  --flag-h: 1em;
+}
+
+.country-flag {
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--flag-h) * 4 / 3);
+  height: var(--flag-h);
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.country-flag--emoji {
+  width: auto;
+  box-shadow: none;
+  line-height: 1;
+  font-size: var(--flag-h);
+}
+
+.country-flags-more {
+  font-size: 0.75em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-muted);
+}

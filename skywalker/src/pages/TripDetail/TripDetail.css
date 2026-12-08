@@ -104,6 +104,10 @@
 }
 
 .trip-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
   margin: 0;
   font-size: clamp(1.5rem, 3vw, 2.2rem);
   font-weight: 700;
@@ -126,6 +130,19 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+.trip-detail-flags {
+  --flag-h: 0.75em;
+}
+.trip-detail-fact-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.trip-detail-passengers > span:last-child {
+  font-weight: 600;
+  color: var(--text);
 }
 
 /* Stops read as a route: chips joined by a dotted line. */

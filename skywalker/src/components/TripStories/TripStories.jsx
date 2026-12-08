@@ -21,8 +21,9 @@ import { countryCodeToFlagEmoji } from "../../lib/countries";
 import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
 import { findArt } from "../../data/scrapbookArt";
 import { errorMessage } from "../../lib/errors";
-import { newBlogInTripPath, ticketCode, tripPath } from "../../lib/tripPass";
+import { joinNames, newBlogInTripPath, ticketCode, travellerNames, tripCountryCodes, tripPath } from "../../lib/tripPass";
 import Barcode from "./Barcode";
+import CountryFlags from "./CountryFlags";
 import "./TripStories.css";
 
 /** At most this many post slips fan out of an envelope. */
@@ -234,6 +235,7 @@ export default function TripStories({ blogs, onCreateTrip = null }) {
             posts={postsByTrip.get(trip.id) ?? []}
             photoCount={photoCounts.get(trip.id) ?? 0}
             destination={destinationOf(trip)}
+            countryCodes={tripCountryCodes({ stops: sortStops(trip.stops ?? []) }, placesOf(trip))}
             canEdit={canEdit}
             deleting={deletingId === trip.id}
             onEdit={() => setEditing(trip)}
@@ -375,7 +377,7 @@ function StorySlip({ post, open }) {
   );
 }
 
-function TripEnvelope({ trip, posts, photoCount, destination, canEdit, deleting, onEdit, onDelete }) {
+function TripEnvelope({ trip, posts, photoCount, destination, countryCodes, canEdit, deleting, onEdit, onDelete }) {
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -385,9 +387,14 @@ function TripEnvelope({ trip, posts, photoCount, destination, canEdit, deleting,
   const slips = overflow ? [...posts.slice(0, MAX_SLIPS - 1), { id: "__more", more: posts.length - (MAX_SLIPS - 1) }] : posts;
   // The trip's own cover, else its newest post's.
   const cover = trip.coverImage || posts.map((p) => realCover(p.coverImage)).find(Boolean);
-  const companions = allCompanions(trip);
-  // Whoever published the trip's posts; stamped onto each post as `authorName` server-side.
-  const passengerName = [...new Set(posts.map((p) => p.authorName).filter(Boolean))].join(", ");
+  // Everyone on board: whoever published the trip's posts (stamped onto each
+  // post as `authorName` server-side), then the companions who came along.
+  const travellers = travellerNames(
+    posts.map((p) => p.authorName),
+    allCompanions(trip)
+  );
+  const passengerName = joinNames(travellers);
+  const dateRange = formatDateRange(trip.startDate, trip.endDate);
   // A multi-stop trip reads first stop -> last stop; otherwise home -> its destination.
   const stops = sortStops(trip.stops ?? []);
   const route = routeLabel(trip);
@@ -513,50 +520,44 @@ function TripEnvelope({ trip, posts, photoCount, destination, canEdit, deleting,
                 <CoverPlaceholder variant="trip" seed={trip.id} compact className="trip-pass-thumb" />
               )}
               <div className="trip-pass-fields">
-                {passengerName && (
-                  <span className="trip-pass-field trip-pass-passenger">
-                    <span className="trip-pass-label">Passenger name</span>
-                    <span className="trip-pass-value">{passengerName}</span>
-                  </span>
-                )}
-                <span className="trip-pass-label">Route</span>
-                <h3 className="trip-env-title">
-                  {/* Stretched over the whole front so the card is one big target. */}
-                  <Link to={tripHref} className="trip-env-link">
-                    {trip.title}
-                  </Link>
-                </h3>
-
-                <div className="trip-pass-route" title={route || undefined}>
-                  <span className="trip-pass-field">
-                    <span className="trip-pass-label">From</span>
-                    <span className="trip-pass-value">{from}</span>
-                  </span>
-                  <span className="trip-pass-flight" aria-hidden="true">
-                    <Plane size={12} />
-                  </span>
-                  <span className="trip-pass-field">
-                    <span className="trip-pass-label">{via ? `To · via ${via}` : "To"}</span>
-                    <span className="trip-pass-value">{to}</span>
-                  </span>
+                {/* Top: where (flags + title) and the route under it. */}
+                <div className="trip-pass-headline">
+                  <h3 className="trip-env-title" title={trip.title}>
+                    <CountryFlags codes={countryCodes} className="trip-pass-flags" />
+                    {/* Stretched over the whole front so the card is one big target. */}
+                    <Link to={tripHref} className="trip-env-link">
+                      {trip.title}
+                    </Link>
+                  </h3>
+                  <p className="trip-pass-route" title={route || `${from} → ${to}`}>
+                    <span className="trip-pass-route-end">{from}</span>
+                    <Plane size={11} className="trip-pass-route-plane" aria-label="to" />
+                    <span className="trip-pass-route-end">{to}</span>
+                    {via && <span className="trip-pass-route-via">via {via}</span>}
+                  </p>
                 </div>
-
-                <div className="trip-pass-row">
-                  <span className="trip-pass-field">
-                    <span className="trip-pass-label">Date</span>
-                    <span className="trip-pass-value">{formatDateRange(trip.startDate, trip.endDate)}</span>
-                  </span>
-                  <span className="trip-pass-field">
-                    <span className="trip-pass-label">Travelling with</span>
-                    <span className="trip-pass-value">{companions.length > 0 ? companions.join(", ") : "Solo"}</span>
-                  </span>
-                </div>
-
-                {(stops.length > 0 || posts.length > 0 || canEdit) && (
-                  <PassItinerary stops={stops} posts={posts} tripTitle={trip.title} addBlogHref={canEdit ? addBlogHref : null} />
-                )}
               </div>
             </div>
+
+            <dl className="trip-pass-details">
+              <div className="trip-pass-field">
+                <dt className="trip-pass-label">Date</dt>
+                <dd className="trip-pass-value trip-pass-date">{dateRange || "Dates to be set"}</dd>
+              </div>
+              <div className="trip-pass-field trip-pass-passenger">
+                <dt className="trip-pass-label">{travellers.length > 1 ? `Passenger names · ${travellers.length}` : "Passenger name"}</dt>
+                <dd
+                  className={`trip-pass-value${passengerName.length > 34 ? " is-long" : ""}`}
+                  title={passengerName || undefined}
+                >
+                  {passengerName || "—"}
+                </dd>
+              </div>
+            </dl>
+
+            {(stops.length > 0 || posts.length > 0 || canEdit) && (
+              <PassItinerary stops={stops} posts={posts} tripTitle={trip.title} addBlogHref={canEdit ? addBlogHref : null} />
+            )}
 
             <Barcode seed={trip.id} />
           </div>

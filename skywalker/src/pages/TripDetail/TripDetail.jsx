@@ -11,7 +11,7 @@ import { blogPreview } from "../../lib/blogPreview";
 import { allCompanions, sortPostsByJourney, sortStops } from "../../lib/hierarchy";
 import { formatDateRange } from "../../lib/dateFilters";
 import { countryCodeToFlagEmoji } from "../../lib/countries";
-import { newBlogInTripPath, ticketCode } from "../../lib/tripPass";
+import { joinNames, newBlogInTripPath, ticketCode, travellerNames, tripCountryCodes } from "../../lib/tripPass";
 import { useDataChanges } from "../../lib/liveSync";
 import { useAuth } from "../../lib/auth";
 import { useAsync } from "../../hooks/useAsync";
@@ -19,6 +19,7 @@ import { errorMessage } from "../../lib/errors";
 import BlogCard from "../../components/BlogCard/BlogCard";
 import TripJourney from "../../components/TripJourney/TripJourney";
 import Barcode from "../../components/TripStories/Barcode";
+import CountryFlags from "../../components/TripStories/CountryFlags";
 import CoverPlaceholder from "../../components/CoverPlaceholder/CoverPlaceholder";
 import MediaView from "../../components/MediaView/MediaView";
 import PhotoLightbox from "../../components/PhotoLightbox/PhotoLightbox";
@@ -129,7 +130,14 @@ export default function TripDetail() {
   const stops = routeStops(trip, posts);
   const homePin = data.pins.find((p) => p.id === trip.locationId);
   const destination = stops.at(-1)?.name || homePin?.title || "";
-  const companions = allCompanions(trip);
+  const travellers = travellerNames(
+    posts.map((p) => p.authorName),
+    allCompanions(trip)
+  );
+  const countryCodes = tripCountryCodes(
+    { stops: sortStops(trip.stops ?? []) },
+    [...posts, homePin].filter(Boolean)
+  );
   const cover = trip.coverImage || [...posts].reverse().map((p) => realCover(p.coverImage)).find(Boolean);
   const createHref = canCreate ? newBlogInTripPath(trip.id) : null;
   const addMediaHref = `/gallery?upload=1&trip=${encodeURIComponent(trip.id)}${trip.locationId ? `&pin=${encodeURIComponent(trip.locationId)}` : ""}`;
@@ -164,7 +172,10 @@ export default function TripDetail() {
               )}
 
               <div className="trip-detail-pass-info">
-                <h1 className="trip-detail-title">{trip.title}</h1>
+                <h1 className="trip-detail-title">
+                  <CountryFlags codes={countryCodes} className="trip-detail-flags" />
+                  <span>{trip.title}</span>
+                </h1>
                 <ul className="trip-detail-facts">
                   <li>
                     <CalendarDays size={14} aria-hidden="true" />
@@ -178,9 +189,12 @@ export default function TripDetail() {
                     <Camera size={14} aria-hidden="true" />
                     {plural(media.length, "photo & video", "photos & videos")}
                   </li>
-                  <li>
+                  <li className="trip-detail-passengers">
                     <Users size={14} aria-hidden="true" />
-                    {companions.length > 0 ? `With ${companions.join(", ")}` : "Solo"}
+                    <span>
+                      <span className="trip-detail-fact-label">{travellers.length > 1 ? "Passengers" : "Passenger"}</span>{" "}
+                      {joinNames(travellers) || "—"}
+                    </span>
                   </li>
                 </ul>
 

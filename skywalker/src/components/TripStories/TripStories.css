@@ -231,6 +231,8 @@
 .trip-env-front {
   /* Width of the tear-away stub; the perforation and notches sit on its edge. */
   --stub: 5.5rem;
+  /* Every pass is exactly this tall, however many travellers, countries or stops it has. */
+  --pass-h: 22rem;
   --notch: 8px;
   position: relative;
   z-index: 5;
@@ -275,6 +277,8 @@
 .trip-pass {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--stub);
+  grid-template-rows: minmax(0, 1fr);
+  height: var(--pass-h);
   border-radius: inherit;
   overflow: hidden;
   background: color-mix(in srgb, var(--yellow) 9%, var(--bg-elevated));
@@ -294,9 +298,11 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .trip-pass-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -312,10 +318,13 @@
   transform: rotate(45deg);
 }
 
+/* Top: thumbnail beside flags + title + route. */
 .trip-pass-body {
+  flex-shrink: 0;
   display: flex;
+  align-items: center;
   gap: 0.65rem;
-  padding: 0.55rem 0.8rem 0.35rem;
+  padding: 0.65rem 0.8rem 0.55rem;
 }
 
 .trip-pass-thumb,
@@ -337,9 +346,67 @@
 .trip-pass-fields {
   display: flex;
   flex-direction: column;
-  gap: 0.32rem;
   min-width: 0;
   flex: 1;
+}
+
+.trip-pass-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+/* Flags sit on the title's line, sized from its text. */
+.trip-pass-flags {
+  --flag-h: 0.85em;
+}
+
+/* FROM ✈ TO · via N stops, on one quiet line. */
+.trip-pass-route {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.trip-pass-route-end {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trip-pass-route-end:first-child {
+  flex-shrink: 1;
+}
+.trip-pass-route-plane {
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  color: var(--blue-deep);
+}
+.trip-pass-route-via {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.trip-pass-route-via::before {
+  content: "· ";
+}
+
+/* Date and passengers: two full-width rows between perforated rules. */
+.trip-pass-details {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0 0.8rem;
+  padding: 0.5rem 0;
+  border-block: 1px dashed color-mix(in srgb, var(--text-muted) 35%, transparent);
+}
+.trip-pass-details dd {
+  margin: 0;
 }
 
 .trip-pass-label {
@@ -367,31 +434,47 @@
   text-overflow: ellipsis;
 }
 
-/* Printed in caps, like the name on a real ticket. */
+/* The full date range, never cut short: it may wrap rather than clip. */
+.trip-pass-value.trip-pass-date {
+  font-size: 0.82rem;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every traveller, printed in caps like the names on a real ticket.
+   Two lines at most (full list on hover); a long list steps down a size. */
 .trip-pass-passenger .trip-pass-value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: calc(2 * 1.3em);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-
-.trip-pass-route,
-.trip-pass-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.6rem;
-}
-.trip-pass-row .trip-pass-field {
-  flex: 1;
-}
-.trip-pass-route .trip-pass-field:last-child {
-  flex: 1;
+.trip-pass-passenger .trip-pass-value.is-long {
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
 }
 
 /* Itinerary: the stops on a dotted timeline, one dot per stop. */
+/* Fills what's left of the fixed-height pass; an expanded list scrolls in place. */
 .trip-pass-itinerary {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
+  padding: 0.5rem 0.8rem 0.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .trip-pass-stops {
@@ -550,23 +633,8 @@
   outline-offset: 2px;
 }
 
-/* Dotted flight path between FROM and TO. */
-.trip-pass-flight {
-  display: flex;
-  align-items: center;
-  flex: 0 1 4rem;
-  min-width: 2rem;
-  height: 1.1rem;
-  color: var(--text-strong);
-  background: radial-gradient(circle, var(--text-muted) 1px, transparent 1.5px) left center / 6px 6px repeat-x;
-}
-.trip-pass-flight svg {
-  margin-left: auto;
-  transform: rotate(45deg);
-  background: color-mix(in srgb, var(--yellow) 9%, var(--bg-elevated));
-}
-
 .trip-pass-barcode {
+  flex-shrink: 0;
   display: flex;
   align-items: stretch;
   height: 16px;
@@ -583,6 +651,7 @@
 /* Tear-away stub, behind a perforated line. */
 .trip-pass-stub {
   position: relative;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -652,17 +721,22 @@
 }
 
 .trip-env-title {
-  margin: -0.25rem 0 0;
-  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
   font-weight: 750;
   line-height: 1.3;
-  color: var(--text);
+  color: var(--text-strong, var(--text));
+}
+.trip-env-link {
+  min-width: 0;
+  color: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.trip-env-link {
-  color: inherit;
 }
 .trip-env-link::after {
   content: "";
@@ -757,40 +831,32 @@
     font-size: 0.7rem;
   }
 
-  /* Compact pass: tighter type and spacing, capped height with the body scrolling inside. */
+  /* Compact pass: tighter type and spacing, same fixed height as on desktop. */
   .trip-env-front {
     --stub: 4.75rem;
   }
-  /* On the columns, not the grid: an auto grid row would just overflow a capped container. */
-  .trip-pass-main,
-  .trip-pass-stub {
-    max-height: 65vh;
-    max-height: 65dvh;
-  }
   .trip-pass-header {
-    flex-shrink: 0;
     padding: 0.3rem 0.65rem;
   }
   .trip-pass-body {
-    min-height: 0;
     gap: 0.5rem;
-    padding: 0.45rem 0.65rem 0.3rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    padding: 0.55rem 0.65rem 0.45rem;
+  }
+  .trip-pass-details {
+    margin: 0 0.65rem;
+  }
+  .trip-pass-itinerary {
+    padding: 0.45rem 0.65rem 0.1rem;
   }
   .trip-pass-thumb,
   .trip-pass-body .trip-pass-thumb {
     width: 38px;
     height: 38px;
   }
-  .trip-pass-fields {
-    gap: 0.26rem;
-  }
   .trip-env-title {
-    font-size: 0.9rem;
+    font-size: 0.92rem;
   }
   .trip-pass-barcode {
-    flex-shrink: 0;
     height: 14px;
     margin: auto 0.65rem 0.4rem;
   }
