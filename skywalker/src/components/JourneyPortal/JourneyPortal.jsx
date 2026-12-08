@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import CyclistSprite from "../CyclistSprite/CyclistSprite";
+import CyclistGroup from "../CyclistGroup/CyclistGroup";
 import TrailPath from "../BlogTrail/TrailPath";
 import { LANDSCAPES, signpostFor } from "../BlogTrail/trailAssets";
 import { RIDER_BASE_PCT, SIGNPOST_BASE_PCT } from "../BlogTrail/trailLayout";
@@ -87,15 +87,15 @@ export default function JourneyPortal({ storyCount = 0 }) {
           />
         ))}
 
-        {/* The rider loops across the trail while the card is visible. */}
+        {/* The group loops across the trail while the card is visible, starting and ending fully off-card. */}
         <motion.div
           className="journey-portal-rider pointer-events-none absolute z-10 -translate-x-1/2"
           style={{ bottom: `${RIDER_BASE_PCT}%` }}
-          initial={{ left: "12%" }}
-          animate={live ? { left: ["-12%", "112%"] } : { left: "12%" }}
-          transition={live ? { duration: hovered ? 6 : 12, ease: "linear", repeat: Infinity } : { duration: 0 }}
+          initial={{ left: "20%" }}
+          animate={live ? { left: ["-30%", "130%"] } : { left: "20%" }}
+          transition={live ? { duration: hovered ? 7.5 : 15, ease: "linear", repeat: Infinity } : { duration: 0 }}
         >
-          <CyclistSprite isMoving={live} direction={1} inline />
+          <CyclistGroup isMoving={live} direction={1} />
         </motion.div>
 
         {/* Soft wash so the label reads on every landscape. */}

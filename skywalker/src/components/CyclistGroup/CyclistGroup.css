@@ -1,0 +1,14 @@
+/* One rider wide and zero tall: riders hang upwards from the bottom edge, tyres on it. */
+.cyclist-group {
+  --group-w: var(--rider-w, clamp(160px, 18vw, 260px));
+  position: relative;
+  width: var(--group-w);
+  pointer-events: none;
+}
+
+.cyclist-group-slot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--group-w) * var(--lift));
+  transform: translateX(calc(-50% + var(--group-w) * var(--offset)));
+}

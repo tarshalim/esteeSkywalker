@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import Lottie from "lottie-react";
 import animationData from "../../assets/animations/Mum.json";
+import RigRider from "./riders/RigRider";
+import { SVG_RIDERS } from "./riders";
 import "./CyclistSprite.css";
 
-/** Pedaling sprite that speeds up/slows down with scroll activity and flips with direction. */
-export default function CyclistSprite({ isMoving, direction, inline = false }) {
+/** Mum's Lottie: speeds up/slows down with scroll activity and plays backwards for negative directions. */
+function LottieRider({ isMoving, direction }) {
   const lottieRef = useRef(null);
 
   useEffect(() => {
@@ -20,9 +22,25 @@ export default function CyclistSprite({ isMoving, direction, inline = false }) {
     }
   }, [isMoving, direction]);
 
+  return <Lottie lottieRef={lottieRef} animationData={animationData} loop autoplay className="cyclist-sprite-anim" />;
+}
+
+/**
+ * Pedaling sprite that flips with direction. `rider` is "mum" (the Lottie) or one of the
+ * SVG riders in ./riders; SVG riders are sized against Mum so the bikes match.
+ */
+export default function CyclistSprite({ isMoving, direction, inline = false, rider = "mum", startTurn }) {
+  const svgRider = SVG_RIDERS[rider];
   return (
-    <div className={`cyclist-sprite ${inline ? "is-inline" : ""} ${direction < 0 ? "is-reversed" : ""}`}>
-      <Lottie lottieRef={lottieRef} animationData={animationData} loop autoplay className="cyclist-sprite-anim" />
+    <div
+      className={`cyclist-sprite ${inline ? "is-inline" : ""} ${direction < 0 ? "is-reversed" : ""}`}
+      style={svgRider ? { "--rider-scale": svgRider.scale } : undefined}
+    >
+      {svgRider ? (
+        <RigRider rider={rider} isMoving={isMoving} direction={direction} startTurn={startTurn} />
+      ) : (
+        <LottieRider isMoving={isMoving} direction={direction} />
+      )}
       <div className="cyclist-sprite-shadow" />
     </div>
   );

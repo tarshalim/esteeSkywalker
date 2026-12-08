@@ -1,3 +1,5 @@
+import { GROUP_LEAD } from "../CyclistGroup/formation";
+
 /** Vertical bands of the stage, as % of its height from the bottom edge. */
 export const TRAIL = {
   bottomPct: 7,
@@ -33,12 +35,12 @@ export function signpostPercent(index, count, firstPct = FIRST_POST_PCT) {
 }
 
 /**
- * The create post stands just ahead of (right of) the rider's starting spot, so the rider
- * doesn't hide it at the trailhead. Mirrors the sprite width in CyclistSprite.css.
+ * The create post stands just ahead of (right of) the group's starting spot, so the leading
+ * rider doesn't hide it at the trailhead. Mirrors the sprite width in CyclistSprite.css.
  */
 export function createPostPercent(worldWidth, viewportWidth) {
-  const riderHalfWidth = Math.min(Math.max(160, viewportWidth * 0.18), 260) / 2;
-  const x = viewportWidth * RIDER_INSET + riderHalfWidth + 60;
+  const riderWidth = Math.min(Math.max(160, viewportWidth * 0.18), 260);
+  const x = viewportWidth * RIDER_INSET + riderWidth * (GROUP_LEAD + 0.5) + 60;
   return Math.max(FIRST_POST_PCT, (x / worldWidth) * 100);
 }
 

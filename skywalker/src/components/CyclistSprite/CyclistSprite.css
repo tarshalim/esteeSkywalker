@@ -2,7 +2,8 @@
   position: absolute;
   bottom: 26%;
   left: 18%;
-  width: clamp(160px, 18vw, 260px);
+  /* --rider-w is Mum's width; SVG riders scale off it so every bike comes out the same size. */
+  width: calc(var(--rider-w, clamp(160px, 18vw, 260px)) * var(--rider-scale, 1));
   transform: translate(-50%, 0) scaleX(-1);
   z-index: 30;
   pointer-events: none;
@@ -47,6 +48,13 @@
   /* The source Lottie file bakes in a small credit/watermark text layer along
      its bottom edge — crop it out rather than re-export the animation. */
   clip-path: inset(0 0 6% 0);
+}
+
+/* SVG riders: the viewBox already ends at the tyres, so no cropping is needed. */
+.cyclist-sprite-svg svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .cyclist-sprite-shadow {
