@@ -1,0 +1,153 @@
+/* Fills its container (the upload picker); padding keeps edge handles grabbable. */
+.photo-cropper {
+  position: absolute;
+  inset: 0;
+  padding: 14px;
+  background: #111;
+  cursor: default;
+}
+.photo-cropper-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-cropper-stage {
+  position: relative;
+  flex: none;
+  /* No scrolling or pinch-zoom while dragging on touch screens. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.photo-cropper .photo-cropper-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* The dim: a huge shadow around a hole the size of the crop box, clipped to the image. */
+.photo-cropper-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.photo-cropper-hole {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.58);
+}
+
+.photo-cropper-box {
+  position: absolute;
+  outline: 2px solid #fff;
+  outline-offset: -1px;
+  cursor: move;
+}
+.photo-cropper-box:focus-visible {
+  outline-color: var(--yellow, #f5c542);
+}
+
+/* Rule-of-thirds guides, brighter while dragging. */
+.photo-cropper-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  transition: opacity 0.15s;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), #fff calc(33.333% - 0.5px), #fff calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), #fff calc(66.666% - 0.5px), #fff calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), #fff calc(33.333% - 0.5px), #fff calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), #fff calc(66.666% - 0.5px), #fff calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+}
+.photo-cropper-stage.is-dragging .photo-cropper-grid {
+  opacity: 0.8;
+}
+
+/* Handles: a small visible mark inside a larger invisible hit area (fingers). */
+.photo-cropper-handle {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  z-index: 1;
+}
+.photo-cropper-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+.photo-cropper-handle--n,
+.photo-cropper-handle--s {
+  left: 50%;
+  cursor: ns-resize;
+}
+.photo-cropper-handle--e,
+.photo-cropper-handle--w {
+  top: 50%;
+  cursor: ew-resize;
+}
+.photo-cropper-handle--n::after,
+.photo-cropper-handle--s::after {
+  width: 20px;
+  height: 6px;
+}
+.photo-cropper-handle--e::after,
+.photo-cropper-handle--w::after {
+  width: 6px;
+  height: 20px;
+}
+.photo-cropper-handle--nw,
+.photo-cropper-handle--ne,
+.photo-cropper-handle--n {
+  top: 0;
+}
+.photo-cropper-handle--sw,
+.photo-cropper-handle--se,
+.photo-cropper-handle--s {
+  top: 100%;
+}
+.photo-cropper-handle--nw,
+.photo-cropper-handle--sw,
+.photo-cropper-handle--w {
+  left: 0;
+}
+.photo-cropper-handle--ne,
+.photo-cropper-handle--se,
+.photo-cropper-handle--e {
+  left: 100%;
+}
+.photo-cropper-handle--nw,
+.photo-cropper-handle--se {
+  cursor: nwse-resize;
+}
+.photo-cropper-handle--ne,
+.photo-cropper-handle--sw {
+  cursor: nesw-resize;
+}
+
+.photo-cropper-size {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}

@@ -262,12 +262,13 @@
 }
 /* "Upload from gallery" / "Take photo live" under the picker. */
 .upload-modal-sources {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.9rem;
 }
 .upload-modal-sources button {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,4 +343,63 @@
 }
 .upload-modal-cascade .upload-modal-field {
   margin-bottom: 0;
+}
+
+/* Cropping: a taller, dark picker so portrait photos get room, and the crop toolbar under it. */
+.upload-modal-picker.is-cropping {
+  aspect-ratio: 4/3;
+  max-height: 60vh;
+  width: 100%;
+  border-style: solid;
+  cursor: default;
+}
+.upload-modal-cropped-tag {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.upload-modal-crop-bar {
+  margin-bottom: 0.9rem;
+}
+.upload-modal-crop-hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.upload-modal-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.upload-modal-crop-actions button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+.upload-modal-crop-actions button.upload-modal-primary {
+  background: var(--yellow);
+  color: var(--text-on-accent);
+  font-weight: 700;
+  border-color: transparent;
+}
+.upload-modal-crop-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

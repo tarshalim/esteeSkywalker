@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { ImagePlus, MapPin } from "lucide-react";
-import { fileToUrl } from "../../lib/files";
+import { Crop, ImagePlus, MapPin, Maximize } from "lucide-react";
+import { deleteOrphanedMedia, fileToUrl } from "../../lib/files";
+import { START_RECT, cropImageFile, isCroppable, isFullRect } from "../../lib/cropRect";
+import PhotoCropper from "../PhotoCropper/PhotoCropper";
 import { extractPhotoMetadata, formatFileSize, isUploadableMedia, isVideoFile } from "../../lib/exif";
 import { cityFromPlaceName, reverseGeocode } from "../../lib/geocode";
 import { useCountriesGeoJson } from "../../hooks/useCountriesGeoJson";
@@ -53,6 +55,21 @@ function AutoFillHint({ value, auto, source, onClear, onRestore }) {
   );
 }
 
+/** A blob: URL for `file` while it's set, revoked when it changes or on unmount. */
+function useObjectUrl(file) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return undefined;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+}
+
 /**
  * "+ Add Media" flow for the Gallery: picks (or drops) a file, extracts EXIF
  * date/time, GPS and camera client-side (src/lib/exif.js), resolves GPS to a
@@ -69,6 +86,11 @@ function AutoFillHint({ value, auto, source, onClear, onRestore }) {
  * Several files can be picked or dropped at once: they queue up and are
  * reviewed one by one, each with its own EXIF, while the filing choices
  * (location, trip, post, tags) carry over to the next.
+ *
+ * A still photo can optionally be cropped before it's added: the crop is
+ * cut from the original file in the browser (lib/cropRect) and uploaded in
+ * place of the full image, whose earlier upload is then removed. Full
+ * image stays the default.
  *
  * @param {{
  *   pins: import("../../types/hierarchy").Location[],
@@ -115,6 +137,16 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
   const [addedCount, setAddedCount] = useState(0);
   // Loaded from an effect, so loadFile sees the state the previous submit left (new pin/trip ids).
   const [nextFile, setNextFile] = useState(null);
+  // Cropping: the picked original (cropped locally, never from the uploaded copy), the
+  // applied crop { rect, file, width, height } (null = full image), and the box being edited.
+  const [sourceFile, setSourceFile] = useState(null);
+  const [crop, setCrop] = useState(null);
+  const [cropDraft, setCropDraft] = useState(null); // rect while the cropper is open
+  const [cropBusy, setCropBusy] = useState(false);
+  const croppedUploadRef = useRef(null); // { crop, url }: a retried submit reuses the upload
+  const sourceUrl = useObjectUrl(cropDraft ? sourceFile : null);
+  const croppedUrl = useObjectUrl(crop?.file ?? null);
+  const cropping = cropDraft != null;
 
   // The cascade: location ("" unfiled | pin id | NEW_LOCATION) -> trip -> post.
   const [pinChoice, setPinChoice] = useState(initialPinId ?? trips.find((t) => t.id === initialTripId)?.locationId ?? "");
@@ -187,6 +219,9 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
     if (token !== pickTokenRef.current) return;
     setPreviewUrl(dataUrl);
     setMediaType(isVideoFile(file) ? "video" : "image");
+    setSourceFile(file);
+    setCrop(null);
+    setCropDraft(null);
     setCamera(metadata.camera ?? "");
     setPlaceName(null);
     setSuggestDismissed(false);
@@ -280,6 +315,43 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
     if (!next && pinChoice === NEW_LOCATION) choosePin("");
   };
 
+  const canCrop = Boolean(previewUrl) && mediaType === "image" && isCroppable(sourceFile) && !extracting;
+
+  // Opens the cropper on the current crop, or a fresh inset box.
+  const startCrop = () => {
+    setError(null);
+    setCropDraft(crop?.rect ?? START_RECT);
+  };
+
+  // Closes the cropper; the crop applied before (or the full image) stays.
+  const cancelCrop = () => setCropDraft(null);
+
+  const resetToFullImage = () => {
+    setCrop(null);
+    setCropDraft(null);
+  };
+
+  const applyCrop = async () => {
+    if (!cropDraft || cropBusy) return;
+    if (isFullRect(cropDraft)) {
+      resetToFullImage();
+      return;
+    }
+    const token = pickTokenRef.current;
+    const rect = cropDraft;
+    setCropBusy(true);
+    try {
+      const result = await cropImageFile(sourceFile, rect);
+      if (token !== pickTokenRef.current) return; // another photo was picked meanwhile
+      setCrop({ rect, ...result });
+      setCropDraft(null);
+    } catch (err) {
+      if (token === pickTokenRef.current) setError(`Couldn't crop: ${errorMessage(err)}`);
+    } finally {
+      setCropBusy(false);
+    }
+  };
+
   // The first picked file replaces the current one; the rest join the queue.
   const loadFiles = (fileList) => {
     const files = Array.from(fileList ?? []);
@@ -344,7 +416,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
       : null;
 
   const handleSubmit = async () => {
-    if (!previewUrl || !country || !date || tripDraftError || dateError) return;
+    if (!previewUrl || !country || !date || tripDraftError || dateError || cropping) return;
     // No GPS: pin it at the country's centroid so it still shows on the globe.
     const point = coords ?? centroidForCountryCode(country.code, countries);
     setSaving(true);
@@ -370,10 +442,18 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         tripId = trip.id;
         setTripChoice(trip.id);
       }
+      // A crop is uploaded now, in place of the full image picked earlier.
+      let url = previewUrl;
+      if (crop) {
+        if (croppedUploadRef.current?.crop !== crop) {
+          croppedUploadRef.current = { crop, url: await fileToUrl(crop.file) };
+        }
+        url = croppedUploadRef.current.url;
+      }
       await onSubmit({
         type: mediaType,
-        url: previewUrl,
-        thumbUrl: mediaType === "image" ? previewUrl : null,
+        url,
+        thumbUrl: mediaType === "image" ? url : null,
         lat: point?.lat ?? null,
         lng: point?.lng ?? null,
         countryCode: country.code,
@@ -386,15 +466,17 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         timeTaken: time || null,
         camera: camera.trim() || null,
         locationSource: exifFound?.location ? "exif" : "manual",
-        width: fileInfo?.width ?? null,
-        height: fileInfo?.height ?? null,
-        fileSize: fileInfo?.fileSize ?? null,
+        width: crop?.width ?? fileInfo?.width ?? null,
+        height: crop?.height ?? fileInfo?.height ?? null,
+        fileSize: crop?.file.size ?? fileInfo?.fileSize ?? null,
         pinId,
         tripId,
         blogId: tripId && blogChoice ? blogChoice : null,
         caption: caption.trim(),
         tags: parseTags(tagsText),
       }, { more: queue.length > 0, added: addedCount + 1 });
+      // The uncropped upload is unused now (and may show what the crop cut out); only removed if nothing references it.
+      if (crop) deleteOrphanedMedia({ url: previewUrl }, "uncropped photo");
       setAddedCount((n) => n + 1);
       advance();
     } catch (err) {
@@ -404,7 +486,7 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
     }
   };
 
-  const canSubmit = Boolean(previewUrl && country && date) && !tripDraftError && !dateError && !saving;
+  const canSubmit = Boolean(previewUrl && country && date) && !tripDraftError && !dateError && !saving && !cropping;
   const isNewLocation = pinChoice === NEW_LOCATION;
 
   // Portaled to <body> so the dialog layers above TopNav.
@@ -434,8 +516,8 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         </h3>
 
         <div
-          className={`upload-modal-picker ${dragging ? "is-dragging" : ""}`}
-          onClick={() => fileInputRef.current?.click()}
+          className={`upload-modal-picker ${dragging ? "is-dragging" : ""} ${cropping ? "is-cropping" : ""}`}
+          onClick={cropping ? undefined : () => fileInputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -443,12 +525,25 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
         >
-          {previewUrl ? (
-            <MediaView item={{ type: mediaType, url: previewUrl }} alt="Selected upload preview" />
+          {cropping && sourceUrl ? (
+            <PhotoCropper
+              src={sourceUrl}
+              rect={cropDraft}
+              onChange={setCropDraft}
+              onApply={applyCrop}
+              onCancel={cancelCrop}
+              onError={() => {
+                setCropDraft(null);
+                setError("This photo can't be cropped in this browser — it will be added as the full image.");
+              }}
+            />
+          ) : previewUrl ? (
+            <MediaView item={{ type: mediaType, url: crop && croppedUrl ? croppedUrl : previewUrl }} alt="Selected upload preview" />
           ) : (
             <span>{dragging ? "Drop them here" : "Click or drop images or videos"}</span>
           )}
-          {previewUrl && exifFound && !extracting && (
+          {crop && !cropping && <span className="upload-modal-cropped-tag">✂ Cropped</span>}
+          {previewUrl && exifFound && !extracting && !cropping && (
             <div className="upload-modal-badges">
               <span className={`upload-modal-badge ${exifFound.location ? "is-auto" : country ? "" : "is-needed"}`}>
                 {exifFound.location
@@ -470,11 +565,38 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         </div>
 
         {/* One native picker: on phones it already offers Take Photo / Photo Library / Browse. */}
-        <div className="upload-modal-sources">
-          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={extracting}>
-            <ImagePlus size={16} aria-hidden="true" /> {previewUrl ? "Add more photos or videos" : "Choose photos or videos"}
-          </button>
-        </div>
+        {cropping ? (
+          <div className="upload-modal-crop-bar" role="toolbar" aria-label="Crop">
+            <p className="upload-modal-crop-hint">Drag the corners or edges to resize, drag inside to move.</p>
+            <div className="upload-modal-crop-actions">
+              <button type="button" onClick={resetToFullImage} disabled={cropBusy}>
+                <Maximize size={15} aria-hidden="true" /> Full image
+              </button>
+              <button type="button" onClick={cancelCrop} disabled={cropBusy}>
+                Cancel
+              </button>
+              <button type="button" className="upload-modal-primary" onClick={applyCrop} disabled={cropBusy}>
+                <Crop size={15} aria-hidden="true" /> {cropBusy ? "Cropping…" : "Apply crop"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="upload-modal-sources">
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={extracting}>
+              <ImagePlus size={16} aria-hidden="true" /> {previewUrl ? "Add more photos or videos" : "Choose photos or videos"}
+            </button>
+            {canCrop && (
+              <button type="button" onClick={startCrop} disabled={saving}>
+                <Crop size={16} aria-hidden="true" /> {crop ? "Edit crop" : "Crop"}
+              </button>
+            )}
+            {canCrop && crop && (
+              <button type="button" onClick={resetToFullImage} disabled={saving}>
+                <Maximize size={16} aria-hidden="true" /> Full image
+              </button>
+            )}
+          </div>
+        )}
 
         {queue.length > 0 && (
           <p className="upload-modal-status upload-modal-queue">
@@ -489,12 +611,19 @@ export default function PhotoUploadModal({ pins = [], trips = [], blogs = [], in
         {!extracting && detectedNote && <p className="upload-modal-status">{detectedNote}</p>}
         {!extracting && previewUrl && fileInfo && (
           <ul className="upload-modal-meta" aria-label="File details">
-            {fileInfo.width && (
+            {crop ? (
               <li>
-                📐 {fileInfo.width} × {fileInfo.height}
+                ✂ {crop.width} × {crop.height}
+                {fileInfo.width && ` (from ${fileInfo.width} × ${fileInfo.height})`}
               </li>
+            ) : (
+              fileInfo.width && (
+                <li>
+                  📐 {fileInfo.width} × {fileInfo.height}
+                </li>
+              )
             )}
-            {fileInfo.fileSize && <li>💾 {formatFileSize(fileInfo.fileSize)}</li>}
+            {(crop?.file.size ?? fileInfo.fileSize) && <li>💾 {formatFileSize(crop?.file.size ?? fileInfo.fileSize)}</li>}
             {fileInfo.gps && (
               <li className={coords ? "" : "is-off"}>
                 📍 {fileInfo.gps.lat.toFixed(4)}, {fileInfo.gps.lng.toFixed(4)}
