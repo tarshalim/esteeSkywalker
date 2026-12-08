@@ -8,7 +8,7 @@
   z-index: calc(var(--z-hud) - 1);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 72px 12px calc(96px + env(safe-area-inset-bottom, 0px));
+  padding: 72px 12px calc(96px + var(--page-safe-bottom));
   background: var(--bg);
   color: var(--text);
 }
@@ -16,7 +16,7 @@
 /* Phones: the mode switch rides higher (GlobeViewModeBar.css). */
 @media (max-width: 639.98px) {
   .photo-grid {
-    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(150px + var(--page-safe-bottom));
   }
 }
 
@@ -44,26 +44,6 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-muted);
-}
-
-.photo-grid-upload {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--blue);
-  color: #ffffff;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.photo-grid-upload:focus-visible {
-  outline: 3px solid var(--yellow);
-  outline-offset: 2px;
 }
 
 .photo-grid-empty {

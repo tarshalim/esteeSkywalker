@@ -94,11 +94,11 @@ export default function BlogFeed({
   return (
     <section className="blog-feed" aria-labelledby="blog-feed-title">
       <header className="blog-feed-header section-heading-row">
-        <h2 id="blog-feed-title">My Blogs</h2>
+        <h2 id="blog-feed-title">Stories</h2>
         {canCreate && (
           <Link to="/blogs/new" className="section-create">
             <Plus size={14} aria-hidden="true" />
-            Create New Blog
+            Create New Story
           </Link>
         )}
       </header>

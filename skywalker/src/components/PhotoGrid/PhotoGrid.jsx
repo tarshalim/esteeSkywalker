@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Play, Upload } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import { FilterSelect } from "../FilterControls/FilterControls";
 import LoadingSpinner from "../LoadingSpinner/LoadingSpinner";
 import { tripLabel } from "../../lib/hierarchy";
@@ -82,9 +82,10 @@ export default function PhotoGrid({ photos, trips, blogsById, tripFilter, onTrip
           />
         )}
         {onUpload && (
-          <button type="button" className="photo-grid-upload" onClick={onUpload}>
-            <Upload size={16} strokeWidth={2.25} aria-hidden="true" />
-            Upload
+          // The app's create-button style (.section-create), as "Create New Trip".
+          <button type="button" className="section-create" onClick={onUpload}>
+            <Plus size={14} strokeWidth={2.75} aria-hidden="true" />
+            Add Photos
           </button>
         )}
       </div>
