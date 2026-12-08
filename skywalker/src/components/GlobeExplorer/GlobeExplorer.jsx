@@ -17,6 +17,8 @@ import AttachStoriesDialog from "../PinQuickCard/AttachStoriesDialog";
 import TripDialog from "../TripPicker/TripDialog";
 import AddStopPopover from "../AddStopPopover/AddStopPopover";
 import PlaceFilterBar from "../PlaceFilterBar/PlaceFilterBar";
+import GlobeViewModeBar from "../GlobeViewModeBar/GlobeViewModeBar";
+import { DEFAULT_VIEW_MODE, isViewMode, modeLayers, tripFlyTarget, tripsOnGlobe } from "../GlobeViewModeBar/viewModes";
 import { getPhotos } from "../../lib/photoStore";
 import { collectMedia } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
@@ -164,6 +166,10 @@ export default function GlobeExplorer({
   // A trip stop's pin: opens its location's card (selectedCustomPinId), focused on the stop.
   const [selectedStopId, setSelectedStopId] = useState(null);
   const [hoveredCountry, setHoveredCountry] = useState(null); // { code, name } | null
+  // Viewing option under the globe: "all" | "trips" | "places" (GlobeViewModeBar).
+  const [viewMode, setViewMode] = useState(() => (isViewMode(session.viewMode) ? session.viewMode : DEFAULT_VIEW_MODE));
+  // The trip the "Trips" view's stepper is on (its route is lit).
+  const [focusedTripId, setFocusedTripId] = useState(null);
   const [hoveredLocationId, setHoveredLocationId] = useState(null);
 
   const [activePhotoId, setActivePhotoId] = useState(null);
@@ -236,6 +242,9 @@ export default function GlobeExplorer({
   useEffect(() => {
     session.selection = { country: selectedCountry, locationId: selectedLocationId, customPinId: selectedCustomPinId };
   }, [session, selectedCountry, selectedLocationId, selectedCustomPinId]);
+  useEffect(() => {
+    session.viewMode = viewMode;
+  }, [session, viewMode]);
 
   useEffect(() => () => clearTimeout(hoverFlyTimeoutRef.current), []);
 
@@ -475,8 +484,57 @@ export default function GlobeExplorer({
     (stopPin) => {
       selectStoryPin(stopPin ? { id: stopPin.pinId, lat: stopPin.lat, lng: stopPin.lng } : null);
       setSelectedStopId(stopPin?.id ?? null);
+      // The Trips stepper follows the trip picked on the globe.
+      if (stopPin) setFocusedTripId(stopPin.tripId);
     },
     [selectStoryPin]
+  );
+
+  // --- Viewing options (All / Trips / Places) --------------------------------
+  // What each mode draws: Trips is routes only, Places is pins (and photo
+  // spots) only. Places also shows the locations a trip stop normally stands in for.
+  const { showRoutes, showPlaces, showPhotoSpots } = modeLayers(viewMode);
+  const modeCustomPins = useMemo(
+    () => (showPlaces ? (showRoutes ? globeLocationPins : visibleCustomPins) : []),
+    [showPlaces, showRoutes, globeLocationPins, visibleCustomPins]
+  );
+  const modeJourneys = useMemo(() => (showRoutes ? visibleJourneys : []), [showRoutes, visibleJourneys]);
+  const tripList = useMemo(() => tripsOnGlobe(visibleJourneys), [visibleJourneys]);
+  // Trips view only: the open stop's trip, else the stepper's (if still on the globe).
+  const activeTripId = useMemo(() => {
+    if (viewMode !== "trips") return null;
+    const id = selectedStop?.tripId ?? focusedTripId;
+    return tripList.some((t) => t.trip.id === id) ? id : null;
+  }, [viewMode, selectedStop, focusedTripId, tripList]);
+
+  const handleViewModeChange = useCallback((mode) => {
+    setViewMode(mode);
+    setFocusedTripId(null);
+    // Drop selections the new view no longer draws: photo spots in Trips,
+    // stop focus in Places (the location's card stays open).
+    if (mode === "trips") setSelectedLocationId(null);
+    if (mode === "places") setSelectedStopId(null);
+  }, []);
+
+  // Open a trip's story card at its first stop (flies there, sheet-aware).
+  const handleOpenTrip = useCallback((entry) => handleStopClick(entry.stops[0]), [handleStopClick]);
+
+  // Step to the previous/next trip: light its route and frame it. With a
+  // card already open (desktop side card), the card follows along.
+  const handleStepTrip = useCallback(
+    (delta) => {
+      if (tripList.length === 0) return;
+      const at = tripList.findIndex((t) => t.trip.id === activeTripId);
+      const next = tripList[at < 0 ? (delta > 0 ? 0 : tripList.length - 1) : (at + delta + tripList.length) % tripList.length];
+      if (selectedCustomPinId) {
+        handleOpenTrip(next);
+        return;
+      }
+      setFocusedTripId(next.trip.id);
+      const target = tripFlyTarget(next.stops);
+      if (target) setFlyTarget(target);
+    },
+    [tripList, activeTripId, selectedCustomPinId, handleOpenTrip]
   );
 
   const handleClearFilter = useCallback(() => {
@@ -1011,13 +1069,15 @@ export default function GlobeExplorer({
             cameraPadding={cameraPaddingRef}
             bottomInset={sheetInset}
             photos={visiblePhotos}
-            customPins={globeLocationPins}
-            journeys={visibleJourneys}
+            showPhotoSpots={showPhotoSpots}
+            customPins={modeCustomPins}
+            journeys={modeJourneys}
             blogs={visibleBlogs}
             selectedCountryCode={selectedCountry?.code ?? null}
             selectedLocationId={selectedLocationId}
             selectedCustomPinId={selectedCustomPinId}
             selectedStopId={selectedStop?.id ?? null}
+            selectedTripId={activeTripId}
             labelMode={prefs.labelMode}
             showBorders={prefs.showBorders}
             showGrid={prefs.showGrid}
@@ -1041,6 +1101,14 @@ export default function GlobeExplorer({
             loading={storiesLoading}
           />
         </ErrorBoundary>
+        <GlobeViewModeBar
+          mode={viewMode}
+          onModeChange={handleViewModeChange}
+          trips={tripList}
+          activeTripId={activeTripId}
+          onStep={handleStepTrip}
+          onOpenTrip={handleOpenTrip}
+        />
         <AnimatePresence>
           {isCardOpen && (
             <PinQuickCard

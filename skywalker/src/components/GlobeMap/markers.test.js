@@ -139,6 +139,11 @@ describe("arcFeatures", () => {
     expect(arcFeatures(arcs, pins, { ...NONE, selectedCustomPinId: "c1" })[0].properties.lit).toBe(false);
     expect(arcFeatures(arcs, pins, { ...NONE, selectedCustomPinId: "home" })[0].properties.lit).toBe(true);
   });
+
+  it("lights only the trip picked in Trips view", () => {
+    expect(arcFeatures(arcs, pins, { ...NONE, selectedTripId: arcs[0].tripId })[0].properties.lit).toBe(true);
+    expect(arcFeatures(arcs, pins, { ...NONE, selectedTripId: "other" })[0].properties.lit).toBe(false);
+  });
 });
 
 describe("countries", () => {

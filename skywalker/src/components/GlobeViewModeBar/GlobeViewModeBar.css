@@ -1,0 +1,196 @@
+/* Viewing options (All / Trips / Places), centred along the bottom of the
+   globe stage in the same frosted glass as the round globe controls. The pin
+   dock owns the bottom-left corner and recenter the bottom-right; on phones
+   the bar rides one row above them so the three never collide. It sits above
+   the photo sheet and the home indicator via --stage-safe-bottom. Only the
+   pills take pointer events, so the globe stays draggable around them. */
+.globe-view-modes {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + var(--stage-safe-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: calc(var(--z-hud) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+.globe-view-modes > * {
+  pointer-events: auto;
+}
+
+/* Shared glass, as .globe-control. */
+.globe-view-mode-bar,
+.globe-view-stepper {
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  color: #1f2937;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+}
+:root.dark .globe-view-mode-bar,
+:root.dark .globe-view-stepper {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.6);
+  color: #f1f5f9;
+}
+
+/* --- Segmented pill ------------------------------------------------------ */
+.globe-view-mode-bar {
+  gap: 2px;
+  padding: 4px;
+}
+.globe-view-mode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.globe-view-mode:not(.is-active):hover {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.globe-view-mode.is-active {
+  color: #ffffff;
+}
+.globe-view-mode:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* The sliding blue thumb behind the active segment. */
+.globe-view-mode-thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--blue);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+.globe-view-mode-icon,
+.globe-view-mode-label {
+  position: relative;
+}
+
+/* --- Trip stepper (Trips view) ------------------------------------------- */
+.globe-view-stepper {
+  gap: 2px;
+  padding: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.globe-view-step,
+.globe-view-trip {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease;
+}
+.globe-view-step {
+  flex-shrink: 0;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+}
+.globe-view-step:hover,
+.globe-view-trip:hover {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.globe-view-step:focus-visible,
+.globe-view-trip:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.globe-view-trip {
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 2px 12px;
+  text-align: left;
+}
+.globe-view-trip-icon {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.globe-view-trip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.globe-view-trip-title {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.globe-view-trip-meta {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.globe-view-stepper-empty {
+  padding: 8px 14px;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+/* Fingers get bigger targets, as the pin dock does. */
+@media (pointer: coarse) {
+  .globe-view-mode,
+  .globe-view-trip {
+    min-height: 40px;
+  }
+  .globe-view-step {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Phones: one row above the pin dock (bottom-left) and recenter (bottom-right),
+   and out of the way while the location card is up as a bottom sheet. */
+@media (max-width: 639.98px) {
+  .globe-view-modes {
+    bottom: calc(88px + var(--stage-safe-bottom, 0px));
+  }
+  .globe-view-mode {
+    padding: 0 12px;
+  }
+  .globe-view-trip-title {
+    max-width: 11rem;
+  }
+  .globe-explorer--card-open .globe-view-modes {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-view-mode,
+  .globe-view-step,
+  .globe-view-trip {
+    transition: none;
+  }
+}

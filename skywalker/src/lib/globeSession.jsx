@@ -12,6 +12,7 @@ const GlobeSessionContext = createContext(null);
  * this changes, so it's a plain mutable object, not React state:
  *   camera    {lat, lng, altitude} | null — last point of view
  *   selection {country, locationId, customPinId}
+ *   viewMode  "all" | "trips" | "places" — the viewing option under the globe
  *   data      {userId, galleryItems, blogs, customPins, trips} | null — marker
  *             cache (shown on mount while the fresh fetch runs; ignored if it
  *             was loaded for a different user)
@@ -22,6 +23,7 @@ export function GlobeSessionProvider({ children }) {
   const session = useRef({
     camera: null,
     selection: { country: null, locationId: null, customPinId: null },
+    viewMode: "all",
     data: null,
   });
   return <GlobeSessionContext.Provider value={session.current}>{children}</GlobeSessionContext.Provider>;

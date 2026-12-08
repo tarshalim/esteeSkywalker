@@ -73,7 +73,8 @@ function boundsOf(map) {
  * - `photos` (clustered into photo spots), `customPins` (locations; with
  *   `posts` they're red story pins) and `journeys` ([{ trip, pinId }]: a pin
  *   per placed stop, arcs between them) are the markers; `blogs` only mark
- *   countries as visited. `selected*` ids highlight one of each kind.
+ *   countries as visited. `selected*` ids highlight one of each kind;
+ *   `selectedTripId` lights one trip's route (the "Trips" view's stepper).
  * - Clicking a marker calls onPinClick / onCustomPinClick / onStopClick
  *   with it (null when it was already selected); an arc opens its first
  *   stop. `onSurfaceClick` ({lat, lng}), when given, takes clicks on the
@@ -109,6 +110,8 @@ export default function GlobeMap({
   selectedLocationId = null,
   selectedCustomPinId = null,
   selectedStopId = null,
+  selectedTripId = null,
+  showPhotoSpots = true,
   labelMode = "hover",
   showBorders = true,
   showGrid = false,
@@ -256,10 +259,14 @@ export default function GlobeMap({
   // --- Data ------------------------------------------------------------------
 
   const selection = useMemo(
-    () => ({ selectedLocationId, selectedCustomPinId, selectedStopId }),
-    [selectedLocationId, selectedCustomPinId, selectedStopId]
+    () => ({ selectedLocationId, selectedCustomPinId, selectedStopId, selectedTripId }),
+    [selectedLocationId, selectedCustomPinId, selectedStopId, selectedTripId]
   );
-  const pins = useMemo(() => combinePins(photos, customPins, journeys), [photos, customPins, journeys]);
+  // Photo spots can be hidden (the "Trips" view) while photos still tint their countries.
+  const pins = useMemo(
+    () => combinePins(showPhotoSpots ? photos : NONE, customPins, journeys),
+    [showPhotoSpots, photos, customPins, journeys]
+  );
   const arcs = useMemo(() => arcData(journeys), [journeys]);
   const visited = useMemo(() => visitedCodes(photos, blogs), [photos, blogs]);
   const photoCountByCountry = useMemo(() => {

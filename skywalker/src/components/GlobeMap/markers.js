@@ -133,11 +133,12 @@ export function arcData(journeys) {
 }
 
 /**
- * Arcs of the selected stop's trip (else the selected pin's trips) stand
- * out; with nothing selected, all do.
+ * Arcs of the selected stop's trip (else the trip picked in "Trips" view,
+ * else the selected pin's trips) stand out; with nothing selected, all do.
  */
 export function arcFeatures(arcs, pins, selection) {
-  const selectedStopTripId = pins.find((p) => p.kind === "stop" && p.id === selection.selectedStopId)?.tripId ?? null;
+  const selectedStopTripId =
+    pins.find((p) => p.kind === "stop" && p.id === selection.selectedStopId)?.tripId ?? selection.selectedTripId ?? null;
   return arcs.map((d, index) => ({
     type: "Feature",
     properties: {
