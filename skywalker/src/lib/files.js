@@ -2,6 +2,17 @@ import { supabase, MEDIA_BUCKET, unwrap } from "./supabase";
 import { stripImageMetadata } from "./stripMetadata";
 import { isIsoBmffVideo, stripVideoLocation, videoLocationLeft } from "./stripVideoLocation";
 import { extractVideoMetadata } from "./videoMeta";
+import {
+  COPY_CACHE_SECONDS,
+  FULL_WIDTH,
+  ORIGINALS_BUCKET,
+  WEB_WIDTHS,
+  canMakeWebCopies,
+  copyPath,
+  copyPaths,
+  newPhotoPath,
+  webCopiesEnabled,
+} from "./webCopies";
 
 export function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -64,16 +75,62 @@ async function stripVideoForUpload(original) {
 // their location (lib/stripVideoLocation): callers that need the date or
 // location read them from the original `file` first (extractPhotoMetadata),
 // so pins and dates still work.
+//
+// With web copies on (lib/webCopies.js), a photo is stored as its three
+// WebP copies instead, and the original, exactly as uploaded, goes to the
+// private bucket.
 export async function fileToUrl(original) {
   validateUpload(original);
-  const file = mimeTypeOf(original).startsWith("video/") ? await stripVideoForUpload(original) : await stripImageMetadata(original);
+  const isVideo = mimeTypeOf(original).startsWith("video/");
+  const file = isVideo ? await stripVideoForUpload(original) : await stripImageMetadata(original);
   if (!supabase) return fileToDataUrl(file);
+  if (!isVideo && webCopiesEnabled() && canMakeWebCopies(file)) return uploadPhotoWithCopies(original, file);
   const ext = extensionOf(file) || "bin";
   const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
     .from(MEDIA_BUCKET)
     .upload(path, file, { contentType: mimeTypeOf(file) || undefined, upsert: false });
   if (error) throw error;
+  return supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** Best-effort removal of what an upload that failed part-way had already stored. */
+async function removeStored(stored) {
+  for (const [bucket, name] of stored) {
+    const { error } = await supabase.storage.from(bucket).remove([name]);
+    if (error) console.warn("Couldn't remove a partly uploaded file", bucket, name, error);
+  }
+}
+
+/**
+ * A photo as web copies: the original goes to the private bucket untouched
+ * (GPS, camera and all), and its 480, 960 and 1600 WebP copies to `media`.
+ * All or nothing: if any part fails, the parts already stored are removed.
+ * @returns {Promise<string>} the public URL of the 1600 copy
+ */
+async function uploadPhotoWithCopies(original, cleaned) {
+  const { makeWebCopies } = await import("./webCopyEncoder");
+  const { copies } = await makeWebCopies(cleaned);
+  const path = newPhotoPath();
+  const stored = [];
+  const put = async (bucket, name, body, contentType, cacheControl) => {
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(name, body, { contentType, upsert: false, ...(cacheControl && { cacheControl }) });
+    if (error) throw error;
+    stored.push([bucket, name]);
+  };
+  try {
+    await put(ORIGINALS_BUCKET, path, original, mimeTypeOf(original) || "application/octet-stream");
+    // The photo's own address last: once it exists, every size does.
+    for (const width of WEB_WIDTHS.filter((w) => w !== FULL_WIDTH)) {
+      await put(MEDIA_BUCKET, copyPath(path, width), copies[width], "image/webp", COPY_CACHE_SECONDS);
+    }
+    await put(MEDIA_BUCKET, path, copies[FULL_WIDTH], "image/webp", COPY_CACHE_SECONDS);
+  } catch (err) {
+    await removeStored(stored);
+    throw err;
+  }
   return supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
@@ -90,11 +147,20 @@ function collectMediaPaths(value, paths = new Set()) {
   return paths;
 }
 
-/** Deletes media-bucket files. Failures are logged, not thrown — a stray file isn't worth blocking the UI. */
+/**
+ * Deletes media-bucket files with their web copies (a file without copies
+ * just has nothing extra to remove) and, with web copies on, their private
+ * originals. Failures are logged, not thrown — a stray file isn't worth
+ * blocking the UI.
+ */
 async function deleteMediaFiles(paths) {
   if (!supabase || paths.length === 0) return;
-  const { error } = await supabase.storage.from(MEDIA_BUCKET).remove(paths);
-  if (error) console.warn("Couldn't delete media files", paths, error);
+  const publicPaths = [...new Set(paths.flatMap(copyPaths))];
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).remove(publicPaths);
+  if (error) console.warn("Couldn't delete media files", publicPaths, error);
+  if (!webCopiesEnabled()) return;
+  const { error: originalsError } = await supabase.storage.from(ORIGINALS_BUCKET).remove(paths);
+  if (originalsError) console.warn("Couldn't delete original files", paths, originalsError);
 }
 
 // Every table whose `data` can reference an upload.

@@ -1,0 +1,64 @@
+// Web copies of uploaded photos: smaller WebP files with no hidden data
+// (GPS, camera, dates), right way up. Pure rules shared by the upload, the
+// display helpers and scripts/web-copies; the browser work (decode, resize,
+// encode) is in webCopyEncoder.js, loaded only when someone uploads.
+//
+// For a photo stored at `media/<path>`:
+//   media/<path>            the 1600px copy (the address stories save)
+//   media/<path>.w960       the 960px copy
+//   media/<path>.w480       the 480px copy
+//   media-originals/<path>  the original, exactly as uploaded (private)
+//
+// So a saved address never changes and never serves the original, and each
+// smaller copy's address follows from it.
+
+export const WEB_WIDTHS = [480, 960, 1600];
+export const FULL_WIDTH = 1600;
+export const WEB_QUALITY = 80;
+export const ORIGINALS_BUCKET = "media-originals";
+// Copies never change once written (a new photo gets a new name).
+export const COPY_CACHE_SECONDS = "31536000";
+
+/**
+ * Whether new uploads make web copies and keep their original privately.
+ * Off until the private bucket is confirmed (step W1): set
+ * VITE_WEB_COPIES=on to turn it on.
+ */
+export const webCopiesEnabled = () => import.meta.env?.VITE_WEB_COPIES === "on";
+
+/** Storage path of a copy: the 1600 copy is the photo's own path. */
+export const copyPath = (path, width) => (width === FULL_WIDTH ? path : `${path}.w${width}`);
+
+/** Every public path a photo occupies (its own and its smaller copies). */
+export const copyPaths = (path) => WEB_WIDTHS.map((w) => copyPath(path, w));
+
+/**
+ * Pixel size of each copy: `width` wide unless the photo is narrower (never
+ * enlarged), with the photo's shape. Every width gets a file, so the
+ * address rule above always holds.
+ * @returns {{ label: number, width: number, height: number }[]}
+ */
+export function copySizes(width, height) {
+  if (!(width > 0 && height > 0)) throw new Error("This photo has no size, so it can't be resized.");
+  return WEB_WIDTHS.map((label) => {
+    const w = Math.min(label, width);
+    return { label, width: w, height: Math.max(1, Math.round((height * w) / width)) };
+  });
+}
+
+// Formats a browser decodes to still pixels. GIFs (often animated) and SVGs
+// (stickers, drawings) stay as they are.
+const COPYABLE = /^image\/(jpeg|png|webp|heic|heif|avif|bmp)$/i;
+const COPYABLE_EXT = /\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i;
+
+/** Whether an upload gets web copies. */
+export function canMakeWebCopies(file) {
+  if (!file) return false;
+  if (file.type) return COPYABLE.test(file.type);
+  return COPYABLE_EXT.test(file.name ?? "");
+}
+
+/** A new photo's storage path: the day, a random id, and .webp (the 1600 copy is WebP). */
+export function newPhotoPath(now = new Date(), id = crypto.randomUUID()) {
+  return `${now.toISOString().slice(0, 10)}/${id}.webp`;
+}

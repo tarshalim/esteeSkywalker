@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canMakeWebCopies, copyPath, copyPaths, copySizes, newPhotoPath, webCopiesEnabled } from "./webCopies";
+
+describe("copySizes", () => {
+  it("makes 480, 960 and 1600px wide copies with the photo's shape", () => {
+    expect(copySizes(4032, 3024)).toEqual([
+      { label: 480, width: 480, height: 360 },
+      { label: 960, width: 960, height: 720 },
+      { label: 1600, width: 1600, height: 1200 },
+    ]);
+  });
+
+  it("keeps a portrait photo upright: the width is the limit", () => {
+    expect(copySizes(3024, 4032).at(-1)).toEqual({ label: 1600, width: 1600, height: 2133 });
+  });
+
+  it("never enlarges a small photo, but still makes every copy", () => {
+    expect(copySizes(800, 600)).toEqual([
+      { label: 480, width: 480, height: 360 },
+      { label: 960, width: 800, height: 600 },
+      { label: 1600, width: 800, height: 600 },
+    ]);
+  });
+
+  it("keeps a very wide panorama at least 1px tall", () => {
+    expect(copySizes(20000, 10)[0]).toEqual({ label: 480, width: 480, height: 1 });
+  });
+
+  it("refuses a photo with no size", () => {
+    expect(() => copySizes(0, 0)).toThrow(/no size/);
+  });
+});
+
+describe("copy paths", () => {
+  it("puts the 1600 copy at the photo's own path and the others beside it", () => {
+    expect(copyPath("2026-12-09/a.jpg", 1600)).toBe("2026-12-09/a.jpg");
+    expect(copyPath("2026-12-09/a.jpg", 480)).toBe("2026-12-09/a.jpg.w480");
+    expect(copyPaths("x.webp")).toEqual(["x.webp.w480", "x.webp.w960", "x.webp"]);
+  });
+
+  it("names a new photo by day and a random id, as WebP", () => {
+    expect(newPhotoPath(new Date("2026-12-09T10:00:00Z"), "abc")).toBe("2026-12-09/abc.webp");
+  });
+});
+
+describe("canMakeWebCopies", () => {
+  it.each([
+    ["image/jpeg", "a.jpg", true],
+    ["image/png", "a.png", true],
+    ["image/webp", "a.webp", true],
+    ["", "IMG_0001.HEIC", true],
+    ["image/gif", "a.gif", false],
+    ["image/svg+xml", "a.svg", false],
+    ["video/mp4", "a.mp4", false],
+    ["audio/mpeg", "a.mp3", false],
+  ])("%s %s -> %s", (type, name, expected) => {
+    expect(canMakeWebCopies(new File(["x"], name, { type }))).toBe(expected);
+  });
+});
+
+describe("webCopiesEnabled", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is off unless VITE_WEB_COPIES is exactly 'on'", () => {
+    vi.stubEnv("VITE_WEB_COPIES", "");
+    expect(webCopiesEnabled()).toBe(false);
+    vi.stubEnv("VITE_WEB_COPIES", "true");
+    expect(webCopiesEnabled()).toBe(false);
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(webCopiesEnabled()).toBe(true);
+  });
+});

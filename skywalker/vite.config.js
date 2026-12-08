@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(),],
+  // The WebP encoder (lib/webCopyEncoder.js) loads its .wasm next to its own
+  // file; pre-bundling would move the JS away from it.
+  optimizeDeps: { exclude: ['@jsquash/webp'] },
   build: {
     rollupOptions: {
       output: {

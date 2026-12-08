@@ -19,6 +19,7 @@
     "photo-privacy:audit": "node scripts/photo-privacy/audit-gps.mjs"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "@supabase/supabase-js": "^2.118.0",
     "exifr": "^7.1.3",
     "flag-icons": "^7.6.0",
