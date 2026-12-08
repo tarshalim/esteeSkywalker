@@ -8,8 +8,8 @@ import {
   UserRound,
   CircleHelp,
   BookOpen,
-  Images,
-  Plus,
+  Bike,
+  PenLine,
   Search,
   X,
   Globe2,
@@ -35,10 +35,10 @@ import Avatar from "../Avatar/Avatar";
 const TAP_SQUARE = "max-sm:h-11 max-sm:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
 const TAP_PILL = "max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
 
-// Icon-only until lg, where the text label fits too (`keepIcon` shows both).
+// Icon-only until lg, where the text label joins it beside the icon.
 // Same 36px height, 1px border and hover lift as the `.theme-toggle` buttons;
 // only the fill tells primary / active / idle apart.
-function NavPill({ to, icon: Icon, label, active, primary, tour, keepIcon, className = "" }) {
+function NavPill({ to, icon: Icon, label, active, primary, tour, className = "" }) {
   const style = primary
     ? { background: "linear-gradient(135deg, var(--yellow-bright), var(--yellow))", color: "var(--blue-deep)", borderColor: "var(--border)" }
     : active
@@ -61,7 +61,7 @@ function NavPill({ to, icon: Icon, label, active, primary, tour, keepIcon, class
         }`}
         style={style}
       >
-        <Icon size={17} strokeWidth={2.25} className={keepIcon ? undefined : "lg:hidden"} aria-hidden="true" />
+        <Icon size={17} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
         <span className="hidden lg:inline">{label}</span>
       </motion.span>
     </Link>
@@ -343,7 +343,7 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
 
 /**
  * Phones only: the avatar opens a dropdown holding what no longer fits in
- * the bar (My Blogs, My Gallery, tour, theme) plus the Account link. Pinned
+ * the bar (Ride Logs, Gallery, tour, theme) plus the Account link. Pinned
  * `right-0` under the trigger, which sits at the bar's right edge, so the
  * panel always opens inside the viewport.
  */
@@ -409,13 +409,13 @@ function MobileMenu({ user, accountLabel, isAdmin, theme, onToggleTheme, onStart
           <nav aria-label="More" className="flex flex-col gap-0.5">
             <Link to="/blogs" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/blogs"))}
               aria-current={isActive("/blogs") ? "page" : undefined}>
-              <BookOpen size={18} strokeWidth={2.25} aria-hidden="true" />
-              My Blogs
+              <Bike size={18} strokeWidth={2.25} aria-hidden="true" />
+              Ride Logs
             </Link>
             <Link to="/gallery" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/gallery"))}
               aria-current={isActive("/gallery") ? "page" : undefined}>
-              <Images size={18} strokeWidth={2.25} aria-hidden="true" />
-              My Gallery
+              <ImageIcon size={18} strokeWidth={2.25} aria-hidden="true" />
+              Gallery
             </Link>
             <Link to="/account" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/account"))}
               aria-current={isActive("/account") ? "page" : undefined}>
@@ -679,19 +679,19 @@ export default function TopNav() {
         </button>
 
         <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <NavPill to={GLOBE_PATH} icon={Globe2} label="Globe" active={globeActive} keepIcon />
+          <NavPill to={GLOBE_PATH} icon={Globe2} label="Globe" active={globeActive} />
           {/* Phones: these two live in the avatar menu (MobileMenu). */}
-          <NavPill to="/blogs" icon={BookOpen} label="My Blogs" active={isActive("/blogs")} className="max-sm:hidden" />
+          <NavPill to="/blogs" icon={Bike} label="Ride Logs" active={isActive("/blogs")} className="max-sm:hidden" />
           <NavPill
             to="/gallery"
-            icon={Images}
-            label="My Gallery"
+            icon={ImageIcon}
+            label="Gallery"
             active={isActive("/gallery")}
             tour="gallery"
             className="max-sm:hidden"
           />
           {/* Signed-in read-only accounts would just be bounced to /account. */}
-          {(!user || canEdit) && <NavPill to="/blogs/new" icon={Plus} label="Create Blog" primary tour="create-blog" />}
+          {(!user || canEdit) && <NavPill to="/blogs/new" icon={PenLine} label="Create Blog" primary tour="create-blog" />}
         </nav>
 
         <MobileMenu
