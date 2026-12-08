@@ -4,7 +4,7 @@
   --bg-audio-size: 64px;
   position: fixed;
   right: calc(20px + env(safe-area-inset-right, 0px));
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + var(--bottom-clear));
   z-index: var(--z-hud);
   width: var(--bg-audio-size);
   height: var(--bg-audio-size);
@@ -299,7 +299,7 @@
   .bg-audio {
     --bg-audio-size: 54px;
     right: calc(14px + env(safe-area-inset-right, 0px));
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(14px + var(--bottom-clear));
   }
   /* No hover on touch; the tap feedback comes from :active. */
   .bg-audio-disc:hover {

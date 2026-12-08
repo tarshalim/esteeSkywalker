@@ -8,6 +8,7 @@ import PhotoLightboxActions from "./PhotoLightboxActions";
 import PhotoInfoPanel from "./PhotoInfoPanel";
 import "./PhotoLightbox.css";
 import { photoArea } from "../../lib/photoPlace";
+import { useHideTabBar } from "../../lib/tabBar";
 
 const FOCUSABLE = 'button, a[href], [tabindex]:not([tabindex="-1"]), video[controls], iframe';
 
@@ -36,6 +37,8 @@ const isNarrow = () => window.matchMedia?.("(max-width: 767px)").matches ?? fals
  * viewer. `photo.blog` (or `photo.blogId`) links Info to its post.
  */
 export default function PhotoLightbox({ photo, onClose, photos = null, onNavigate = null }) {
+  // Full screen: the phone's tab bar steps aside while it's open.
+  useHideTabBar();
   const [infoOpen, setInfoOpen] = useState(false);
   const [chrome, setChrome] = useState(true);
   const infoId = useId();

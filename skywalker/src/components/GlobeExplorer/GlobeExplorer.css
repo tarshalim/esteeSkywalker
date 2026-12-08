@@ -2,10 +2,11 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100vh - var(--tabbar-height));
   /* dvh tracks the visible area as mobile browser toolbars show/hide; plain
-     vh is the toolbar-hidden height, which pushes the bottom off-screen. */
-  height: 100dvh;
+     vh is the toolbar-hidden height, which pushes the bottom off-screen.
+     Ends above the phone's tab bar, so the sheet, dock and mode switch clear it. */
+  height: calc(100dvh - var(--tabbar-height));
   box-sizing: border-box;
   /* The stage starts below the fixed TopNav instead of underneath it. */
   padding-top: var(--nav-bottom);
@@ -22,7 +23,7 @@
   /* Bottom inset for things pinned to the stage's bottom edge (dock,
      recenter, map credits): the home indicator, or the photo sheet's visible
      height (--sheet-visible, set by PhotoPanel) when it's up. */
-  --stage-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sheet-visible, 0px));
+  --stage-safe-bottom: max(var(--page-safe-bottom), var(--sheet-visible, 0px));
 }
 
 /* Map credits ride above the sheet too. */
@@ -71,7 +72,7 @@
 
 /* Homepage: globe only, as the full-height section beneath the blog feed. */
 .globe-explorer--no-gallery .globe-explorer-stage {
-  --stage-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --stage-safe-bottom: var(--page-safe-bottom);
 }
 
 /* Phones: the location card is a full-width bottom sheet, and the dock sat on
@@ -152,7 +153,7 @@
 /* Grid mode (/globe?view=grid): the photo grid covers the stage, so nothing
    rides above a photo sheet (the panel isn't shown) and the map credits hide. */
 .globe-explorer--grid .globe-explorer-stage {
-  --stage-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --stage-safe-bottom: var(--page-safe-bottom);
 }
 .globe-explorer--grid .maplibregl-ctrl-bottom-right {
   visibility: hidden;

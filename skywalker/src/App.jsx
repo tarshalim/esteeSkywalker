@@ -1,8 +1,11 @@
 import { lazy, Suspense } from "react";
-import { createBrowserRouter, matchPath, Navigate, Route, RouterProvider, Routes, useLocation } from "react-router-dom";
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ThemeProvider } from "./lib/theme";
 import TopNav from "./components/TopNav/TopNav";
+import BottomTabBar from "./components/BottomTabBar/BottomTabBar";
+import { galleryRedirect, isEditorRoute } from "./components/Nav/navItems";
+import { useScrollMemory } from "./lib/scrollMemory";
 import { AuthProvider, RequireAdmin, RequireAuth } from "./lib/auth";
 import { GlobePrefsProvider } from "./lib/globePrefs";
 import { GlobeSessionProvider } from "./lib/globeSession";
@@ -15,16 +18,14 @@ import RouteError from "./components/RouteError/RouteError";
 import { GLOBE_PATH } from "./lib/routes";
 
 // The editor gets its own dedicated header (title/cover/save actions), so the
-// floating global nav would just compete with it for the same screen space.
-// Whole-segment patterns, not string prefixes: post ids are title slugs, so a
-// reader URL like /blogs/new-zealand-trip must not count as the editor.
-const EDITOR_ROUTES = ["/blogs/new", "/blogs/edit/:id"];
+// global nav and tab bar would just compete with it for the same screen space
+// (isEditorRoute: whole-segment patterns, so a story whose slug starts with
+// "new" isn't the editor).
 
 // Each page is its own chunk, so a route only downloads what it renders. The
 // globe (MapLibre, its own chunk) is loaded on demand by GlobeView on the
 // globe pages, the editor's picker and Account; lottie only by the trail pages.
 const Landing = lazy(() => import("./pages/Landing/Landing"));
-const Gallery = lazy(() => import("./pages/Gallery/Gallery"));
 const MyBlog = lazy(() => import("./pages/MyBlog/MyBlog"));
 const BlogDetail = lazy(() => import("./pages/BlogDetail/BlogDetail"));
 const BlogEditor = lazy(() => import("./pages/BlogEditor/BlogEditor"));
@@ -32,6 +33,8 @@ const MapTab = lazy(() => import("./pages/MapTab/MapTab"));
 const TripDetail = lazy(() => import("./pages/TripDetail/TripDetail"));
 const Account = lazy(() => import("./pages/Account/Account"));
 const Drafts = lazy(() => import("./pages/Drafts/Drafts"));
+const Trips = lazy(() => import("./pages/Trips/Trips"));
+const You = lazy(() => import("./pages/You/You"));
 const Settings = lazy(() => import("./pages/Settings/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound/NotFound"));
 
@@ -64,10 +67,17 @@ function PageTransition({ children }) {
   );
 }
 
+// The Gallery page became the globe's Grid: old /gallery links (and their
+// search, trip, upload and photo params) land there.
+function GalleryRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={galleryRedirect(search)} replace />;
+}
+
 function AppShell() {
   const location = useLocation();
-  const isEditorRoute = EDITOR_ROUTES.some((path) => matchPath(path, location.pathname));
-  const showGlobalNav = !isEditorRoute;
+  const showGlobalNav = !isEditorRoute(location.pathname);
+  useScrollMemory(location);
   // One page instance per path. Every editor save now leaves the editor, so
   // nothing swaps /blogs/new for /blogs/edit/:id in place any more; sharing one
   // editor instance across those routes only meant that moving from one post
@@ -84,7 +94,9 @@ function AppShell() {
         <AnimatePresence mode="wait">
           <Routes location={location} key={transitionKey}>
             <Route path="/" element={<PageTransition><Landing /></PageTransition>} />
-            <Route path="/gallery" element={<PageTransition><Gallery /></PageTransition>} />
+            <Route path="/gallery" element={<GalleryRedirect />} />
+            <Route path="/trips" element={<PageTransition><Trips /></PageTransition>} />
+            <Route path="/you" element={<PageTransition><You /></PageTransition>} />
             <Route path="/blogs" element={<PageTransition><MyBlog /></PageTransition>} />
             <Route path="/blogs/drafts" element={<RequireAuth><PageTransition><Drafts /></PageTransition></RequireAuth>} />
             <Route path="/blogs/new" element={<RequireAuth><PageTransition><BlogEditor /></PageTransition></RequireAuth>} />
@@ -102,6 +114,7 @@ function AppShell() {
           </Routes>
         </AnimatePresence>
       </main>
+      {showGlobalNav && <BottomTabBar />}
       <Tour />
       <FlashToast />
     </>

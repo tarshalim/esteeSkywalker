@@ -25,7 +25,7 @@ export const ALL_STEPS = [
   {
     route: "/blogs",
     requiresEdit: true,
-    targets: ['[data-tour="create-story"]', '[data-tour="create-blog"]'],
+    targets: ['[data-tour="create-story"]', '[data-tour="create-tab"]', '[data-tour="create"]'],
     onEnter: () => window.scrollTo({ top: 0, behavior: "smooth" }),
     title: "Start a Story",
     body: "Ready to begin? Click the glowing signpost to create your first story. Each story you publish adds a new stop along the road.",
@@ -79,20 +79,21 @@ export const ALL_STEPS = [
     targets: ['[data-tour="journey-controls"]'],
     title: "Explore Your Journey",
     body: "Scroll, swipe sideways, drag the slider, or use the ‹ › arrows to explore your stories. Open one to read it—readers can leave comments on any section.",
-    editNote: "Click your avatar in the top-right corner to update your profile picture and display settings.",
+    editNote: "Open You (your avatar on larger screens), then Account, to update your profile picture and display settings.",
   },
   {
     route: "/blogs",
     targets: ['[data-tour="nav-search"]', '[data-tour="nav-search-button"]'],
     title: "Search Anywhere",
-    body: "The search bar follows the page you're on: signposts and stories on your journey, photos in the gallery, and pins, places and trips on the globe. Pick a result to jump straight to it.",
+    body: "Search follows the page you're on: signposts and stories on your journey, and pins, places, trips and photos on the globe. Pick a result to jump straight to it.",
   },
   {
-    route: "/blogs",
-    targets: ['[data-tour="gallery"]', '[data-tour="nav-menu"]'],
-    title: "Browse Your Gallery",
-    body: "Find every photo and video in one place, including those from your stories. Filter by continent, country, or year.",
-    editNote: "Upload new photos anytime.",
+    // The globe is the one place for photos: its Grid view lists them all.
+    route: "/globe",
+    targets: ['[data-tour="globe-grid"]', '[data-tour="view-modes"]'],
+    title: "All Your Photos",
+    body: "Every photo and video lives on the globe, including those from your stories. Switch to Grid to see them all, newest first, even ones without a location, and filter by country, year or trip.",
+    editNote: "Add new photos from Grid anytime.",
   },
   {
     // Hidden for read-only accounts until a trip exists, so they get the centered card.
@@ -108,7 +109,7 @@ export const ALL_STEPS = [
     targets: ['[data-tour="globe"]'],
     scrollTo: '[data-tour="globe"]',
     title: "Explore the Globe",
-    body: "Open the 3D globe from the navbar or scroll down to find it. Search for a place in the navbar to fly there, and tap a pin to read its stories.",
+    body: "Open the 3D globe from the Globe tab or scroll down to find it. Search for a place to fly there, and tap a pin to read its stories.",
   },
   {
     route: "/",
@@ -163,7 +164,7 @@ export const ALL_STEPS = [
 /** The steps a user sees: editor-only steps are left out for everyone else. */
 export const tourStepsFor = (canEdit) => ALL_STEPS.filter((s) => !s.requiresEdit || canEdit);
 
-export const REVISIT_HINT = " Want to revisit the tour? Click the ? button anytime.";
+export const REVISIT_HINT = " Want to revisit the tour? Choose Take the tour under You, or the ? button when signed out.";
 
 export const PAD = 8;
 const GAP = 14;

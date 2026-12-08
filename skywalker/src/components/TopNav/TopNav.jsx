@@ -1,57 +1,65 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
+  ArrowLeft,
   Sun,
   Moon,
-  UserRound,
   CircleHelp,
   BookOpen,
-  Bike,
-  PenLine,
   Search,
   X,
-  Globe2,
+  House,
   Signpost,
   MapPin,
   MapPinPlus,
   Flag,
   Image as ImageIcon,
   Luggage,
-  Menu,
-  LogOut,
-  Settings,
+  Plus,
 } from "lucide-react";
 import { useTheme } from "../../lib/theme";
-import { GLOBE_HASH, GLOBE_PATH } from "../../lib/routes";
 import { ROLE_LABELS, accountDisplayName, useAuth } from "../../lib/auth";
 import { useTour } from "../../lib/tour";
 import { useSearch } from "../../lib/search";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import Avatar from "../Avatar/Avatar";
+import CreateMenu from "../Nav/CreateMenu";
+import YouList from "../Nav/YouList";
+import { MENU_PANEL, MENU_PANEL_STYLE, menuKeyHandler, useDismiss } from "../Nav/menus";
+import { PHOTOS_PATH, TABS, activeTabId, tabsFor } from "../Nav/navItems";
 
-// 44px hit areas on phones and any touch screen; mouse users keep the
-// compact 36px bar. (Tailwind 4.0 has no `pointer-coarse:` variant yet.)
-const TAP_SQUARE = "max-sm:h-11 max-sm:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
-const TAP_PILL = "max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
+// Phones (under 768px) get this bar plus the bottom tab bar (BottomTabBar);
+// from 768px this bar carries the same tabs, in the same order, by itself.
+const DESKTOP_QUERY = "(min-width: 768px)";
 
-// Icon-only until lg, where the text label joins it beside the icon.
-// Same 36px height, 1px border and hover lift as the `.theme-toggle` buttons;
-// only the fill tells primary / active / idle apart.
-function NavPill({ to, icon: Icon, label, active, primary, tour, className = "" }) {
+// 44px hit areas on any touch screen; mouse users keep the compact 36px bar.
+// (Tailwind 4.0 has no `pointer-coarse:` variant yet.)
+const TAP_SQUARE = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
+const TAP_PILL = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
+// Phones' own buttons are always 44px.
+const PHONE_BUTTON = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors";
+
+/**
+ * A tab on the larger screens' bar: icon-only until lg, where the label joins
+ * it. Only the fill tells primary / active / idle apart.
+ */
+function NavPill({ to, icon: Icon, label, active, primary, tour, as: As = Link, ...rest }) {
   const style = primary
     ? { background: "linear-gradient(135deg, var(--yellow-bright), var(--yellow))", color: "var(--blue-deep)", borderColor: "var(--border)" }
     : active
       ? { background: "var(--blue)", color: "#ffffff", borderColor: "var(--blue)" }
       : { background: "var(--bg-panel)", color: "var(--text)", borderColor: "var(--border)" };
   return (
-    <Link
-      to={to}
+    <As
+      {...(As === Link ? { to } : { type: "button" })}
       data-tour={tour}
-      aria-label={label}
+      aria-label={As === Link ? label : undefined}
       title={label}
       aria-current={active ? "page" : undefined}
-      className={`shrink-0 ${className}`}
+      className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]"
+      {...rest}
     >
       <motion.span
         whileHover={{ y: -1 }}
@@ -64,7 +72,7 @@ function NavPill({ to, icon: Icon, label, active, primary, tour, className = "" 
         <Icon size={17} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
         <span className="hidden lg:inline">{label}</span>
       </motion.span>
-    </Link>
+    </As>
   );
 }
 
@@ -81,20 +89,26 @@ const RESULT_ICON = {
   trip: { icon: Luggage, color: "var(--yellow)" },
 };
 
-const RESULT_KIND_LABEL = { blog: "Blog post", signpost: "Signpost", trip: "Trip", customPin: "Location" };
+const RESULT_KIND_LABEL = { blog: "Story", signpost: "Signpost", trip: "Trip", customPin: "Place", photo: "Photo" };
 const NO_RESULTS = [];
 
 /**
- * Live hits under the nav search, from the page's usePageSearch. Rows keep
+ * Live hits under the search field, from the page's usePageSearch. Rows keep
  * focus in the input (mousedown is swallowed) so arrow keys keep working.
+ * `fullScreen`: the phone's search screen, where the list fills the rest of
+ * the screen instead of dropping down.
  */
-function SearchResults({ id, results, pending, highlight, onHighlight, onSelect }) {
+function SearchResults({ id, results, pending, highlight, onHighlight, onSelect, fullScreen = false }) {
   return (
     <ul
       id={id}
       role="listbox"
-      className="glass-panel absolute top-full right-0 left-0 mt-2 max-h-[min(60vh,420px)] overflow-y-auto rounded-2xl border p-1.5 shadow-xl"
-      style={{ borderColor: "var(--border-strong)", background: "var(--bg-panel-strong)" }}
+      className={
+        fullScreen
+          ? "min-h-0 flex-1 overflow-y-auto px-1 pt-2 pb-[env(safe-area-inset-bottom,0px)]"
+          : `absolute top-full right-0 left-0 mt-2 max-h-[min(60vh,420px)] overflow-y-auto ${MENU_PANEL}`
+      }
+      style={fullScreen ? undefined : MENU_PANEL_STYLE}
       onMouseDown={(e) => e.preventDefault()}
     >
       {results.map((r, i) => {
@@ -116,7 +130,7 @@ function SearchResults({ id, results, pending, highlight, onHighlight, onSelect 
               aria-selected={active}
               onMouseEnter={() => onHighlight(i)}
               onClick={() => onSelect(r)}
-              className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors"
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors"
               style={{ background: active ? "color-mix(in srgb, var(--blue) 12%, transparent)" : undefined }}
             >
               <span
@@ -147,112 +161,22 @@ function SearchResults({ id, results, pending, highlight, onHighlight, onSelect 
   );
 }
 
-const MENU_ROW =
-  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-[color-mix(in_srgb,var(--blue)_10%,transparent)] disabled:cursor-wait disabled:opacity-60";
-const DANGER_ROW_STYLE = { color: "#dc2626" };
-
 /**
- * Closes a dropdown on an outside press, on Escape (returning focus to the
- * trigger) and on route changes (browser back/forward while open).
+ * Signed in, 768px and up: the avatar opens the You menu, the same list as
+ * the phone's You page. WAI-ARIA menu button: opening focuses the first
+ * item, arrows/Home/End move, Escape returns to the avatar, Tab closes.
  */
-function useDismiss(open, setOpen, rootRef, triggerRef) {
-  const location = useLocation();
-  useEffect(() => setOpen(false), [location.pathname, setOpen]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointerDown = (e) => {
-      if (!rootRef.current?.contains(e.target)) setOpen(false);
-    };
-    const onKeyDown = (e) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, setOpen, rootRef, triggerRef]);
-}
-
-/** Signs out via the auth context, tracking the in-flight call and any error. */
-function useSignOut(onDone) {
-  const { signOut } = useAuth();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(null);
-  const run = async () => {
-    setPending(true);
-    setError(null);
-    const message = await signOut();
-    setPending(false);
-    if (message) setError(message);
-    else onDone();
-  };
-  return { run, pending, error };
-}
-
-function SignOutRow({ signOut, role }) {
-  return (
-    <>
-      <button
-        type="button"
-        role={role}
-        onClick={signOut.run}
-        disabled={signOut.pending}
-        className={MENU_ROW}
-        style={DANGER_ROW_STYLE}
-      >
-        <LogOut size={18} strokeWidth={2.25} aria-hidden="true" />
-        {signOut.pending ? "Signing out…" : "Sign out"}
-      </button>
-      {signOut.error && (
-        <p role="alert" className="px-3 pt-1 pb-1.5 text-xs" style={DANGER_ROW_STYLE}>
-          Couldn&apos;t sign out: {signOut.error}
-        </p>
-      )}
-    </>
-  );
-}
-
-/**
- * sm and up, signed in: the avatar opens an account menu with the profile
- * summary, a link to account settings and Sign out. Follows the WAI-ARIA menu
- * button pattern: opening focuses the first item, arrows/Home/End move
- * between items, Escape returns to the avatar, Tab closes.
- */
-function AccountMenu({ user, username, role, isAdmin, active }) {
+function YouMenu({ user, username, role, active }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const menuId = useId();
-  const navigate = useNavigate();
   useDismiss(open, setOpen, rootRef, triggerRef);
-  const signOut = useSignOut(() => {
-    setOpen(false);
-    navigate("/account");
-  });
 
-  const items = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])];
   useEffect(() => {
-    if (open) items()[0]?.focus();
+    if (open) menuRef.current?.querySelector('[role="menuitem"]')?.focus();
   }, [open]);
-
-  const onMenuKeyDown = (e) => {
-    const list = items();
-    const i = list.indexOf(document.activeElement);
-    const focusAt = (n) => list[(n + list.length) % list.length]?.focus();
-    if (e.key === "ArrowDown") focusAt(i + 1);
-    else if (e.key === "ArrowUp") focusAt(i - 1);
-    else if (e.key === "Home") focusAt(0);
-    else if (e.key === "End") focusAt(list.length - 1);
-    else if (e.key === "Tab") return setOpen(false);
-    else return;
-    e.preventDefault();
-  };
 
   const displayName = accountDisplayName(user, username) || "Signed in";
 
@@ -261,6 +185,7 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
       <button
         ref={triggerRef}
         type="button"
+        data-tour="nav-you"
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
@@ -269,8 +194,8 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
           }
         }}
         className={`theme-toggle overflow-hidden p-0 ${TAP_SQUARE}`}
-        aria-label={`Account menu (${username ?? "signed in"})`}
-        title="Account"
+        aria-label={`${TABS.you.label} (${username ?? "signed in"})`}
+        title={TABS.you.label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -280,10 +205,7 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
       </button>
 
       {open && (
-        <div
-          className="glass-panel absolute top-full right-0 mt-2 w-64 rounded-2xl border p-1.5 shadow-xl"
-          style={{ borderColor: "var(--border-strong)", background: "var(--bg-panel-strong)" }}
-        >
+        <div className={`absolute top-full right-0 mt-2 w-64 ${MENU_PANEL}`} style={MENU_PANEL_STYLE}>
           <div className="flex items-center gap-3 px-3 pt-2 pb-2.5">
             <Avatar user={user} size={40} className="shrink-0" />
             <div className="min-w-0">
@@ -307,33 +229,11 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
             ref={menuRef}
             id={menuId}
             role="menu"
-            aria-label="Account"
-            onKeyDown={onMenuKeyDown}
+            aria-label={TABS.you.label}
+            onKeyDown={menuKeyHandler(menuRef, () => setOpen(false))}
             className="flex flex-col gap-0.5"
           >
-            <Link
-              to="/account"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={MENU_ROW}
-              style={{ color: "var(--text)" }}
-            >
-              <UserRound size={18} strokeWidth={2.25} aria-hidden="true" />
-              Account settings
-            </Link>
-            {isAdmin && (
-              <Link
-                to="/settings"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className={MENU_ROW}
-                style={{ color: "var(--text)" }}
-              >
-                <Settings size={18} strokeWidth={2.25} aria-hidden="true" />
-                Settings
-              </Link>
-            )}
-            <SignOutRow signOut={signOut} role="menuitem" />
+            <YouList menu onDone={() => setOpen(false)} />
           </div>
         </div>
       )}
@@ -341,125 +241,19 @@ function AccountMenu({ user, username, role, isAdmin, active }) {
   );
 }
 
-/**
- * Phones only: the avatar opens a dropdown holding what no longer fits in
- * the bar (Ride Logs, Gallery, tour, theme) plus the Account link. Pinned
- * `right-0` under the trigger, which sits at the bar's right edge, so the
- * panel always opens inside the viewport.
- */
-function MobileMenu({ user, accountLabel, isAdmin, theme, onToggleTheme, onStartTour, isActive }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const triggerRef = useRef(null);
-  const panelId = useId();
-  const navigate = useNavigate();
-  useDismiss(open, setOpen, rootRef, triggerRef);
-
-  const close = () => setOpen(false);
-  const signOut = useSignOut(() => {
-    close();
-    navigate("/account");
-  });
-  const rowStyle = (active) =>
-    active
-      ? { background: "var(--blue)", color: "#ffffff" }
-      : { color: "var(--text)" };
-
+/** Signed out: the tour and the theme switch (signed in, they're under You). */
+function GuestButtons({ className, buttonClass }) {
+  const { theme, toggleTheme } = useTheme();
+  const { start: startTour } = useTour();
+  const themeLabel = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return (
-    <div ref={rootRef} className="relative shrink-0 sm:hidden">
-      <button
-        ref={triggerRef}
-        type="button"
-        data-tour="nav-menu"
-        onClick={() => setOpen((o) => !o)}
-        className={`theme-toggle relative ${TAP_SQUARE} ${user ? "p-0" : ""}`}
-        aria-label="Open menu"
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-controls={panelId}
-        style={
-          isActive("/account") || open
-            ? user
-              ? { boxShadow: "0 0 0 2px var(--blue)" }
-              : { background: "var(--blue)", color: "#ffffff" }
-            : undefined
-        }
-      >
-        {user ? (
-          <Avatar user={user} className="h-full! w-full!" />
-        ) : (
-          <UserRound size={18} strokeWidth={2.25} />
-        )}
-        {/* Says "there's more in here" without spending width on a label. */}
-        <span
-          className="absolute -right-0.5 -bottom-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border"
-          style={{ background: "var(--bg-elevated)", borderColor: "var(--border-strong)", color: "var(--text)" }}
-          aria-hidden="true"
-        >
-          <Menu size={10} strokeWidth={3} />
-        </span>
+    <div className={`flex shrink-0 items-center gap-1.5 ${className}`}>
+      <button type="button" onClick={startTour} className={buttonClass} aria-label="Take the tour" title="Take the tour">
+        <CircleHelp size={18} strokeWidth={2.25} aria-hidden="true" />
       </button>
-
-      {open && (
-        <div
-          id={panelId}
-          className="glass-panel absolute top-full right-0 mt-2 w-60 max-w-[calc(100vw-1rem)] rounded-2xl border p-1.5 shadow-xl"
-          style={{ borderColor: "var(--border-strong)", background: "var(--bg-panel-strong)" }}
-        >
-          <nav aria-label="More" className="flex flex-col gap-0.5">
-            <Link to="/blogs" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/blogs"))}
-              aria-current={isActive("/blogs") ? "page" : undefined}>
-              <Bike size={18} strokeWidth={2.25} aria-hidden="true" />
-              Ride Logs
-            </Link>
-            <Link to="/gallery" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/gallery"))}
-              aria-current={isActive("/gallery") ? "page" : undefined}>
-              <ImageIcon size={18} strokeWidth={2.25} aria-hidden="true" />
-              Gallery
-            </Link>
-            <Link to="/account" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/account"))}
-              aria-current={isActive("/account") ? "page" : undefined}>
-              <UserRound size={18} strokeWidth={2.25} aria-hidden="true" />
-              <span className="min-w-0 truncate">{accountLabel}</span>
-            </Link>
-            {isAdmin && (
-              <Link to="/settings" onClick={close} className={MENU_ROW} style={rowStyle(isActive("/settings"))}
-                aria-current={isActive("/settings") ? "page" : undefined}>
-                <Settings size={18} strokeWidth={2.25} aria-hidden="true" />
-                Settings
-              </Link>
-            )}
-            <div className="mx-3 my-1 h-px" style={{ background: "var(--border)" }} aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                onStartTour();
-              }}
-              className={MENU_ROW}
-              style={rowStyle(false)}
-            >
-              <CircleHelp size={18} strokeWidth={2.25} aria-hidden="true" />
-              Take the tour
-            </button>
-            {/* Stays open so the switch is visible. */}
-            <button type="button" onClick={onToggleTheme} className={MENU_ROW} style={rowStyle(false)}>
-              {theme === "dark" ? (
-                <Sun size={18} strokeWidth={2.25} aria-hidden="true" />
-              ) : (
-                <Moon size={18} strokeWidth={2.25} aria-hidden="true" />
-              )}
-              {theme === "dark" ? "Light mode" : "Dark mode"}
-            </button>
-            {user && (
-              <>
-                <div className="mx-3 my-1 h-px" style={{ background: "var(--border)" }} aria-hidden="true" />
-                <SignOutRow signOut={signOut} />
-              </>
-            )}
-          </nav>
-        </div>
-      )}
+      <button type="button" onClick={toggleTheme} className={buttonClass} aria-label={themeLabel} title={themeLabel}>
+        {theme === "dark" ? <Moon size={18} strokeWidth={2.25} aria-hidden="true" /> : <Sun size={18} strokeWidth={2.25} aria-hidden="true" />}
+      </button>
     </div>
   );
 }
@@ -471,22 +265,22 @@ export default function TopNav() {
   const [searchActive, setSearchActive] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const listId = useId();
-  // Phones: the search field is a button that expands over the whole bar.
+  // Phones: search is its own full screen, opened from the search button.
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const inputRef = useRef(null);
+  const searchButtonRef = useRef(null);
   const headerRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { theme, toggleTheme } = useTheme();
-  const { user, username, role, canEdit, isAdmin } = useAuth();
-  const { start: startTour } = useTour();
-  const accountLabel = user ? `Account (${username ?? "signed in"})` : "Sign in";
+  const { user, username, role, canEdit } = useAuth();
+  const signedIn = Boolean(user);
 
   // Publishes the nav's bottom edge as --nav-bottom, the top safe area every
-  // page offsets by. A height-only measure missed the `top-2`/`sm:top-4`
-  // inset, so content sat 8-16px under the bar; offsetTop also ignores the
-  // entrance slide's transform. The inset changes at `sm` without a height
-  // change, hence the resize listener alongside the ResizeObserver.
+  // page offsets by. offsetTop + offsetHeight: the bar is inset from the top
+  // on larger screens, and offsetTop ignores the entrance slide's transform.
+  // The inset changes at 768px without a height change, hence the resize
+  // listener alongside the ResizeObserver.
   useLayoutEffect(() => {
     const el = headerRef.current;
     const root = document.documentElement;
@@ -503,12 +297,22 @@ export default function TopNav() {
     };
   }, []);
 
+  // Rotating to a wider screen puts the field back in the bar.
+  useEffect(() => {
+    if (isDesktop) setMobileSearchOpen(false);
+  }, [isDesktop]);
+
   const results = page?.results ?? NO_RESULTS;
   const showDropdown = Boolean(page) && searchActive && query.trim().length > 0;
   const placeholder = page?.placeholder ?? "Search destinations, dates, moments…";
 
   // A fresh result list starts from the top hit.
   useEffect(() => setHighlight(0), [results]);
+
+  const closeMobileSearch = () => {
+    setMobileSearchOpen(false);
+    searchButtonRef.current?.focus();
+  };
 
   const selectResult = (result) => {
     page.onSelect(result);
@@ -525,16 +329,17 @@ export default function TopNav() {
       else inputRef.current?.blur();
       return;
     }
+    // A page with no search of its own: look through the photos.
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     setMobileSearchOpen(false);
-    navigate(`/gallery?${params.toString()}`);
+    navigate(`${PHOTOS_PATH}${params.toString() ? `&${params.toString()}` : ""}`);
   };
 
   const handleSearchKeyDown = (e) => {
     if (e.key === "Escape") {
-      if (showDropdown) setSearchActive(false);
-      else setMobileSearchOpen(false);
+      if (showDropdown && !mobileSearchOpen) setSearchActive(false);
+      else if (mobileSearchOpen) closeMobileSearch();
     } else if (showDropdown && results.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
@@ -542,210 +347,194 @@ export default function TopNav() {
     }
   };
 
-  // Render the field synchronously, then focus inside the same tap so iOS
+  // Render the screen synchronously, then focus inside the same tap so iOS
   // actually raises the keyboard.
   const openMobileSearch = () => {
     flushSync(() => setMobileSearchOpen(true));
     inputRef.current?.focus();
   };
 
-  const isActive = (path) => location.pathname.startsWith(path);
-  // The dedicated page, or the homepage scrolled down to its globe section
-  // (Landing keeps the #globe hash in sync with the scroll position).
-  const globeActive =
-    location.pathname === GLOBE_PATH || (location.pathname === "/" && location.hash === GLOBE_HASH);
+  const activeId = activeTabId(location, { signedIn });
+  const barTabs = tabsFor({ signedIn, canEdit }).filter((t) => t.to && t.id !== "you" && t.id !== "signIn");
 
-  return (
-    <motion.header
-      id="top-nav"
-      ref={headerRef}
-      initial={{ y: -40, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className="fixed top-2 left-1/2 z-(--z-nav) w-[min(1100px,calc(100vw-1rem))] -translate-x-1/2 sm:top-4 sm:w-[min(1100px,94vw)]"
+  const searchForm = (fullScreen) => (
+    <form
+      onSubmit={handleSearchSubmit}
+      role="search"
+      data-tour={fullScreen ? undefined : "nav-search"}
+      className={
+        fullScreen
+          ? "flex shrink-0 items-center gap-1 border-b px-2 py-2"
+          : "group relative hidden min-w-0 flex-1 items-center rounded-full border-2 transition-all duration-300 ease-out md:flex"
+      }
+      style={
+        fullScreen
+          ? { borderColor: "var(--border)" }
+          : {
+              borderColor: searchActive ? "var(--border-strong)" : "var(--border)",
+              background: searchActive ? "var(--bg-elevated)" : "var(--bg-panel)",
+              boxShadow: searchActive ? "0 0 0 3px color-mix(in srgb, var(--yellow) 35%, transparent)" : "none",
+            }
+      }
+      onKeyDown={handleSearchKeyDown}
     >
-      <div
-        className="glass-panel relative flex min-w-0 items-center gap-1.5 rounded-2xl px-3 py-1.5 md:gap-3 md:px-4 md:py-2"
-        style={{ borderColor: "var(--border-strong)" }}
-      >
-        <Link
-          to="/"
-          className="hidden shrink-0 whitespace-nowrap text-sm transition-colors lg:inline"
-          style={{ color: "var(--text-muted)" }}
-        >
-          ← Home
-        </Link>
-
-        <Link
-          to="/"
-          aria-label="Skywalker home"
-          className="mr-auto min-w-0 truncate px-1 text-xs font-semibold tracking-[0.12em] uppercase sm:mr-0 sm:text-sm md:px-0 md:tracking-[0.2em]"
-          style={{ color: "var(--blue)" }}
-        >
-          {/* Under 360px the full wordmark can't fit beside the buttons. */}
-          <span className="max-[359px]:hidden">Skywalker</span>
-          <span className="text-base font-bold tracking-normal min-[360px]:hidden" aria-hidden="true">S</span>
-        </Link>
-
-        <form
-          onSubmit={handleSearchSubmit}
-          role="search"
-          data-tour="nav-search"
-          className={`group min-w-0 flex-1 items-center rounded-full border-2 transition-all duration-300 ease-out sm:relative sm:inset-auto sm:z-auto sm:flex md:ml-2 ${
-            mobileSearchOpen ? "absolute inset-1 z-10 flex" : "hidden"
-          }`}
-          style={{
-            borderColor: searchActive ? "var(--border-strong)" : "var(--border)",
-            background: searchActive || mobileSearchOpen ? "var(--bg-elevated)" : "var(--bg-panel)",
-            boxShadow: searchActive ? "0 0 0 3px color-mix(in srgb, var(--yellow) 35%, transparent)" : "none",
-          }}
-          onKeyDown={handleSearchKeyDown}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="ml-3.5 h-4 w-4 shrink-0 transition-colors"
-            style={{ color: "var(--text-muted)" }}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSearchActive(true);
-            }}
-            onFocus={() => setSearchActive(true)}
-            onBlur={() => setSearchActive(false)}
-            placeholder={placeholder}
-            aria-label={page?.placeholder.replace(/…$/, "") ?? SEARCH_LABEL}
-            role="combobox"
-            aria-expanded={showDropdown}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={showDropdown && results[highlight] ? `${listId}-${highlight}` : undefined}
-            className="w-full min-w-0 bg-transparent px-3 py-1.5 text-sm outline-none md:py-2"
-            style={{ color: "var(--text)" }}
-          />
-          {query && (
-            <button
-              type="button"
-              // Keep focus in the field so the results stay open.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setQuery("")}
-              className="touch-hit mr-1 hidden h-7 w-7 shrink-0 items-center justify-center rounded-full sm:inline-flex"
-              style={{ color: "var(--text-muted)" }}
-              aria-label="Clear search"
-            >
-              <X size={15} strokeWidth={2.25} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setMobileSearchOpen(false)}
-            className="mr-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:hidden"
-            style={{ color: "var(--text-muted)" }}
-            aria-label="Close search"
-          >
-            <X size={17} strokeWidth={2.25} />
-          </button>
-
-          {showDropdown && (
-            <SearchResults
-              id={listId}
-              results={results}
-              pending={page.pending}
-              highlight={highlight}
-              onHighlight={setHighlight}
-              onSelect={selectResult}
-            />
-          )}
-        </form>
-
+      {fullScreen ? (
+        <button type="button" onClick={closeMobileSearch} className={PHONE_BUTTON} style={{ color: "var(--text)" }} aria-label="Close search">
+          <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
+        </button>
+      ) : (
+        <Search size={16} strokeWidth={2} className="ml-3.5 shrink-0" style={{ color: "var(--text-muted)" }} aria-hidden="true" />
+      )}
+      <input
+        ref={inputRef}
+        type="search"
+        enterKeyHint="search"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setSearchActive(true);
+        }}
+        onFocus={() => setSearchActive(true)}
+        onBlur={() => setSearchActive(false)}
+        placeholder={placeholder}
+        aria-label={page?.placeholder.replace(/…$/, "") ?? SEARCH_LABEL}
+        role="combobox"
+        aria-expanded={fullScreen ? Boolean(page) && query.trim().length > 0 : showDropdown}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={(fullScreen || showDropdown) && results[highlight] ? `${listId}-${highlight}` : undefined}
+        className={`w-full min-w-0 bg-transparent px-3 outline-none [&::-webkit-search-cancel-button]:hidden ${fullScreen ? "h-11 text-base" : "py-1.5 text-sm md:py-2"}`}
+        style={{ color: "var(--text)" }}
+      />
+      {query && (
         <button
           type="button"
-          onClick={openMobileSearch}
-          data-tour="nav-search-button"
-          className={`theme-toggle sm:hidden ${TAP_SQUARE}`}
-          aria-label={SEARCH_LABEL}
-          title="Search"
+          // Keep focus in the field so the results stay open.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setQuery("")}
+          className={fullScreen ? PHONE_BUTTON : "touch-hit mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full"}
+          style={{ color: "var(--text-muted)" }}
+          aria-label="Clear search"
         >
-          <Search size={17} strokeWidth={2.25} />
+          <X size={fullScreen ? 18 : 15} strokeWidth={2.25} aria-hidden="true" />
         </button>
+      )}
 
-        <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <NavPill to={GLOBE_PATH} icon={Globe2} label="Globe" active={globeActive} />
-          {/* Phones: these two live in the avatar menu (MobileMenu). */}
-          <NavPill to="/blogs" icon={Bike} label="Ride Logs" active={isActive("/blogs")} className="max-sm:hidden" />
-          <NavPill
-            to="/gallery"
-            icon={ImageIcon}
-            label="Gallery"
-            active={isActive("/gallery")}
-            tour="gallery"
-            className="max-sm:hidden"
-          />
-          {/* Signed-in read-only accounts would just be bounced to /account. */}
-          {(!user || canEdit) && <NavPill to="/blogs/new" icon={PenLine} label="Create Blog" primary tour="create-blog" />}
-        </nav>
-
-        <MobileMenu
-          user={user}
-          accountLabel={accountLabel}
-          isAdmin={isAdmin}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onStartTour={startTour}
-          isActive={isActive}
+      {!fullScreen && showDropdown && (
+        <SearchResults
+          id={listId}
+          results={results}
+          pending={page.pending}
+          highlight={highlight}
+          onHighlight={setHighlight}
+          onSelect={selectResult}
         />
+      )}
+    </form>
+  );
 
-        <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
-          <button
-            type="button"
-            onClick={startTour}
-            className={`theme-toggle ${TAP_SQUARE}`}
-            aria-label="Take the tour"
-            title="Take the tour"
+  return (
+    <>
+      <motion.header
+        id="top-nav"
+        ref={headerRef}
+        initial={{ y: -40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="fixed inset-x-0 top-0 z-(--z-nav) md:top-4 md:right-auto md:left-1/2 md:w-[min(1100px,94vw)] md:-translate-x-1/2"
+      >
+        <div
+          className="relative flex min-w-0 items-center gap-1.5 px-2 pt-[calc(env(safe-area-inset-top,0px)+0.25rem)] pb-1 shadow-[0_1px_0_var(--border)] md:gap-3 md:rounded-2xl md:px-4 md:py-2 md:shadow-[0_8px_32px_var(--shadow-color)]"
+          style={{ background: "var(--bg-elevated)" }}
+        >
+          <Link
+            to="/"
+            aria-label="Skywalker, home"
+            title={TABS.home.label}
+            className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2 focus-visible:outline-2 focus-visible:outline-[var(--blue)] md:mr-0 md:min-h-9"
+            style={{ color: "var(--blue)" }}
           >
-            <CircleHelp size={17} strokeWidth={2.25} />
+            <House size={18} strokeWidth={2.25} aria-hidden="true" />
+            <span className="text-sm font-semibold tracking-[0.14em] uppercase md:tracking-[0.2em]">Skywalker</span>
+          </Link>
+
+          {/* 768px and up: the tabs, in the phone's order. */}
+          <nav aria-label="Main" className="hidden shrink-0 items-center gap-2 md:flex">
+            {barTabs.map((tab) => (
+              <NavPill key={tab.id} to={tab.to} icon={tab.icon} label={tab.label} active={tab.id === activeId} tour={`nav-${tab.id}`} />
+            ))}
+          </nav>
+
+          {!mobileSearchOpen && searchForm(false)}
+
+          {/* Phones: search opens its own screen. */}
+          <button
+            ref={searchButtonRef}
+            type="button"
+            onClick={openMobileSearch}
+            data-tour="nav-search-button"
+            className={`${PHONE_BUTTON} md:hidden`}
+            style={{ color: "var(--text)", background: "var(--bg-panel)" }}
+            aria-label={SEARCH_LABEL}
+            title="Search"
+          >
+            <Search size={19} strokeWidth={2.25} aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={`theme-toggle ${TAP_SQUARE}`}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {theme === "dark" ? <Moon size={17} strokeWidth={2.25} /> : <Sun size={17} strokeWidth={2.25} />}
-          </button>
-
-          {user ? (
-            <AccountMenu
-              user={user}
-              username={username}
-              role={role}
-              isAdmin={isAdmin}
-              active={isActive("/account") || isActive("/settings")}
-            />
-          ) : (
-            <Link
-              to="/account"
-              className={`theme-toggle ${TAP_SQUARE}`}
-              aria-label={accountLabel}
-              title={accountLabel}
-              style={isActive("/account") ? { background: "var(--blue)", color: "#ffffff" } : undefined}
-            >
-              <UserRound size={17} strokeWidth={2.25} />
-            </Link>
+          {!signedIn && (
+            <>
+              <GuestButtons className="md:hidden" buttonClass={PHONE_BUTTON} />
+              <GuestButtons className="max-md:hidden" buttonClass={`theme-toggle ${TAP_SQUARE}`} />
+            </>
           )}
+
+          <div className="hidden shrink-0 items-center gap-2 md:flex">
+            {signedIn && canEdit && (
+              <CreateMenu
+                renderTrigger={({ ref, open, ...props }) => (
+                  <NavPill as="button" ref={ref} icon={Plus} label={TABS.create.label} primary active={open} tour="create" {...props} />
+                )}
+              />
+            )}
+            {signedIn ? (
+              <YouMenu user={user} username={username} role={role} active={activeId === "you"} />
+            ) : (
+              <NavPill to={TABS.signIn.to} icon={TABS.signIn.icon} label={TABS.signIn.label} active={activeId === "signIn"} tour="nav-signIn" />
+            )}
+          </div>
         </div>
-      </div>
-    </motion.header>
+      </motion.header>
+
+      {/* Phones: full-screen search. Portaled: the header's transform would
+          otherwise trap a fixed layer inside it. */}
+      {mobileSearchOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search"
+            className="fixed inset-0 z-(--z-modal) flex flex-col pt-[env(safe-area-inset-top,0px)] md:hidden"
+            style={{ background: "var(--bg-elevated)" }}
+          >
+            {searchForm(true)}
+            {page && query.trim() ? (
+              <SearchResults
+                id={listId}
+                results={results}
+                pending={page.pending}
+                highlight={highlight}
+                onHighlight={setHighlight}
+                onSelect={selectResult}
+                fullScreen
+              />
+            ) : (
+              <p id={listId} className="px-5 pt-4 text-sm" style={{ color: "var(--text-muted)" }}>
+                {page ? "Start typing to search this page." : "Type and press search to look through the photos."}
+              </p>
+            )}
+          </div>,
+          document.body
+        )}
+    </>
   );
 }

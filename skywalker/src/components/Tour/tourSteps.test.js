@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ALL_STEPS, MARGIN, PAD, placePopover, stepLabels, tourStepsFor } from "./tourSteps";
+import { GLOBE_PATH } from "../../lib/routes";
+import { TABS } from "../Nav/navItems";
 
 const SRC = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -14,10 +16,12 @@ function sourceFiles(dir) {
   });
 }
 
-// Every `data-tour="x"` in the app, plus TopNav's `<NavPill tour="x">`.
-const tourIds = new Set(
-  sourceFiles(SRC).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\b(?:data-tour|tour)="([\w-]+)"/g)].map((m) => m[1]))
-);
+// Every `data-tour="x"` in the app, plus TopNav's `<NavPill tour="x">`, and
+// the ids the bars build from navItems' tabs (`tab-<id>`, `nav-<id>`).
+const tourIds = new Set([
+  ...sourceFiles(SRC).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\b(?:data-tour|tour)="([\w-]+)"/g)].map((m) => m[1])),
+  ...Object.keys(TABS).flatMap((id) => [`tab-${id}`, `nav-${id}`]),
+]);
 const idOf = (selector) => selector.match(/^\[data-tour="([\w-]+)"\]$/)?.[1];
 
 describe("tour steps", () => {
@@ -33,6 +37,7 @@ describe("tour steps", () => {
   it("each step's route is a real route", () => {
     const app = readFileSync(join(SRC, "App.jsx"), "utf8");
     const paths = new Set([...app.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]));
+    if (app.includes("<Route path={GLOBE_PATH}")) paths.add(GLOBE_PATH);
     for (const step of ALL_STEPS) expect(paths.has(step.route), step.title).toBe(true);
   });
 
@@ -47,7 +52,7 @@ describe("tour steps", () => {
       "Welcome to Your Journey",
       "Explore Your Journey",
       "Search Anywhere",
-      "Browse Your Gallery",
+      "All Your Photos",
       "Your Trips",
       "Explore the Globe",
     ]);

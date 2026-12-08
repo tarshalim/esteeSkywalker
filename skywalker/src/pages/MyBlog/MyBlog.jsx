@@ -292,11 +292,11 @@ export default function MyBlog() {
     <section
       ref={sectionRef}
       className="relative"
-      style={{ height: `calc(100dvh + ${Math.round(worldWidth * SCROLL_PER_TRAIL_PX)}px)` }}
+      style={{ height: `calc(100dvh - var(--tabbar-height) + ${Math.round(worldWidth * SCROLL_PER_TRAIL_PX)}px)` }}
     >
       <motion.div
         ref={stageRef}
-        className="sticky top-0 h-[100dvh] w-full touch-pan-y touch-pinch-zoom overflow-hidden bg-sky-200"
+        className="sticky top-0 h-[calc(100dvh-var(--tabbar-height))] w-full touch-pan-y touch-pinch-zoom overflow-hidden bg-sky-200"
         style={{ transformOrigin: trip ? `${trip.originX}px ${trip.originY}px` : "50% 50%" }}
         animate={trip ? { scale: ZOOM_SCALE, filter: "blur(2px)" } : { scale: 1, filter: "blur(0px)" }}
         transition={{ duration: 0.9, ease: [0.7, 0, 0.3, 1] }}

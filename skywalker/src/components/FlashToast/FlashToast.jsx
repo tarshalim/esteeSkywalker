@@ -38,7 +38,7 @@ export default function FlashToast() {
       {message && (
         <motion.div
           role="status"
-          className="fixed inset-x-4 bottom-[calc(2rem+env(safe-area-inset-bottom))] z-(--z-modal) mx-auto flex w-fit max-w-[min(560px,calc(100vw-2rem))] items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white shadow-xl"
+          className="fixed inset-x-4 bottom-[calc(2rem+var(--bottom-clear))] z-(--z-modal) mx-auto flex w-fit max-w-[min(560px,calc(100vw-2rem))] items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white shadow-xl"
           style={{ background: "var(--blue-deep)" }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

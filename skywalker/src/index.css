@@ -77,6 +77,17 @@
      (and 0px on editor routes, where it's hidden); this is first paint only. */
   --nav-bottom: 4.5rem;
 
+  /* Height of the phone's bottom tab bar (BottomTabBar measures it; 0px
+     where there's none: 768px and up, the editor, the photo viewer).
+     Full-height pages subtract it; --bottom-clear is how far fixed corner
+     buttons sit above the screen's bottom edge: the bar, or the iPhone home
+     indicator when there's no bar. */
+  --tabbar-height: 0px;
+  --bottom-clear: max(env(safe-area-inset-bottom, 0px), var(--tabbar-height));
+  /* The home-indicator gap a full-height page still has to leave itself:
+     none when the tab bar (which pads for it) sits below the page. */
+  --page-safe-bottom: max(0px, env(safe-area-inset-bottom, 0px) - var(--tabbar-height));
+
   /* Control sizing shared by inputs, selects and buttons so they line up
      in a row (Tailwind: `h-(--control-h)`, `rounded-(--radius-field)`). */
   --control-h-sm: 2.25rem; /* filter pills, toolbar chips */
@@ -145,6 +156,8 @@ html, body, #root {
 /* Base layer for all routed pages; see the --z-* scale above. */
 .app-main {
   isolation: isolate;
+  /* Window-scrolling pages end above the tab bar. */
+  padding-bottom: var(--tabbar-height);
 }
 
 body {
@@ -301,7 +314,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 }
 @media (pointer: coarse) {
   .section-create {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 

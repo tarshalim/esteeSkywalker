@@ -2,8 +2,9 @@
    the reader to either the top of the blog feed or the globe below it. `proximity`
    only snaps near a boundary, so reading down a long feed stays free. */
 .landing-page {
-  height: 100vh;
-  height: 100dvh;
+  /* Ends above the phone's tab bar. */
+  height: calc(100vh - var(--tabbar-height));
+  height: calc(100dvh - var(--tabbar-height));
   overflow-y: auto;
   overflow-x: hidden;
   scroll-snap-type: y proximity;
@@ -26,8 +27,8 @@
 .landing-feed {
   scroll-snap-align: start;
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh - var(--tabbar-height));
+  min-height: calc(100dvh - var(--tabbar-height));
   background:
     radial-gradient(ellipse 80% 300px at 50% 0%, color-mix(in srgb, var(--blue) 10%, transparent), transparent),
     var(--bg);
@@ -36,7 +37,7 @@
 .landing-back-to-stories {
   position: fixed;
   right: 1.25rem;
-  bottom: 1.25rem;
+  bottom: calc(1.25rem + var(--bottom-clear));
   z-index: var(--z-hud);
   display: inline-flex;
   align-items: center;
