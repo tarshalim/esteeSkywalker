@@ -1,5 +1,61 @@
-import { describe, expect, it } from "vitest";
-import { fileKind, formatBytes, normalizeFiles, normalizeUsage, quota, summarizeFiles } from "./storageUsage";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A fake Storage client. `remove` answers like Supabase does under RLS: a
+// refused delete is not an error, it just removes nothing (`data: []`).
+const fake = vi.hoisted(() => ({ calls: [], allowed: new Set(), error: null }));
+vi.mock(import("./supabase"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  supabase: {
+    storage: {
+      from: (bucket) => ({
+        remove: async (names) => {
+          fake.calls.push({ bucket, names });
+          if (fake.error) return { data: null, error: fake.error };
+          return { data: fake.allowed.has(bucket) ? names.map((name) => ({ bucket_id: bucket, name })) : [], error: null };
+        },
+      }),
+    },
+  },
+}));
+
+const { deleteStorageFiles, fileKind, formatBytes, normalizeFiles, normalizeUsage, quota, summarizeFiles } = await import(
+  "./storageUsage"
+);
+
+describe("deleteStorageFiles", () => {
+  beforeEach(() => {
+    fake.calls = [];
+    fake.allowed = new Set(["media", "blog-audio"]);
+    fake.error = null;
+  });
+
+  it("removes files with one call per bucket", async () => {
+    await deleteStorageFiles([
+      { bucket: "media", name: "a.jpg" },
+      { bucket: "blog-audio", name: "song.mp3" },
+      { bucket: "media", name: "b.mp4" },
+    ]);
+    expect(fake.calls).toEqual([
+      { bucket: "media", names: ["a.jpg", "b.mp4"] },
+      { bucket: "blog-audio", names: ["song.mp3"] },
+    ]);
+  });
+
+  it("does nothing for an empty list", async () => {
+    await deleteStorageFiles([]);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("throws when RLS refuses the delete (a non-admin gets an empty success)", async () => {
+    fake.allowed = new Set();
+    await expect(deleteStorageFiles([{ bucket: "media", name: "a.jpg" }])).rejects.toThrow(/permission/);
+  });
+
+  it("passes on a Storage error", async () => {
+    fake.error = new Error("Storage is down");
+    await expect(deleteStorageFiles([{ bucket: "media", name: "a.jpg" }])).rejects.toThrow("Storage is down");
+  });
+});
 
 describe("formatBytes", () => {
   it("formats across units", () => {
