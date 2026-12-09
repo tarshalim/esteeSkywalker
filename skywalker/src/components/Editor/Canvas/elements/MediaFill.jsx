@@ -6,6 +6,7 @@ import { parseYouTubeId } from "../../../../lib/mediaUrl";
 import { attachTrim, hasTrim, readTrim } from "../../../../lib/mediaTrim";
 import TrimmedEmbed from "../../TrimmedEmbed";
 import { useTap } from "./useTap";
+import WebImage from "../../../WebImage/WebImage";
 
 // Canvas videos loop unless the author turns it off.
 const VIDEO_LOOPS_BY_DEFAULT = true;
@@ -61,7 +62,7 @@ export default function MediaFill({ src, type, editable, fit = "cover", classNam
   if (type === "video" || isDirectVideo(src)) {
     return <TrimmedVideo src={src} trim={trim} editable={editable} fit={fit} className={className} />;
   }
-  return <img src={src} alt="" draggable={false} className={`w-full h-full ${className}`} style={{ objectFit: fit }} />;
+  return <WebImage src={src} sizes="measure" draggable={false} className={`w-full h-full ${className}`} style={{ objectFit: fit }} />;
 }
 
 /**

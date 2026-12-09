@@ -34,6 +34,9 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_META = { imageBase: "/photo-map/img/", thumbBase: "/photo-map/thumb/", ext: "webp" };
 
+/** Whether the import wrote 480 and 960px copies beside each image (meta.widths, from the import). */
+const hasCopies = (meta) => Array.isArray(meta.widths) && meta.widths.includes(480) && meta.widths.includes(960);
+
 const isLat = (v) => Number.isFinite(v) && v >= -90 && v <= 90;
 const isLng = (v) => Number.isFinite(v) && v >= -180 && v <= 180;
 
@@ -55,9 +58,14 @@ export function parsePhotoCollection(collection) {
     const id = typeof p.id === "string" ? p.id : "";
     if (!id || seen.has(id) || !DATE_RE.test(p.takenAt ?? "") || !isLat(lat) || !isLng(lng)) continue;
     seen.add(id);
+    const ownImage = typeof p.imageUrl === "string";
     photos.push({
       id,
-      imageUrl: typeof p.imageUrl === "string" ? p.imageUrl : `${meta.imageBase}${id}.${meta.ext}`,
+      imageUrl: ownImage ? p.imageUrl : `${meta.imageBase}${id}.${meta.ext}`,
+      // The import's smaller copies beside the image, when its meta says they exist.
+      ...(!ownImage && hasCopies(meta) && {
+        webCopies: { w480: `${meta.imageBase}${id}.w480.${meta.ext}`, w960: `${meta.imageBase}${id}.w960.${meta.ext}` },
+      }),
       thumbnailUrl: typeof p.thumbnailUrl === "string" ? p.thumbnailUrl : `${meta.thumbBase}${id}.${meta.ext}`,
       lat,
       lng,

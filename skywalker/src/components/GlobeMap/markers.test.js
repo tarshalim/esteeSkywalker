@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   arcData,
   arcFeatures,
@@ -164,5 +164,16 @@ describe("tooltips", () => {
     expect(html).not.toContain("<img");
     expect(countryTooltip("A&B", 0)).toContain("A&#38;B");
     expect(countryTooltip("Japan", 1)).toContain("1 photo<");
+  });
+});
+
+describe("pinImage with web copies on", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("loads an uploaded cover's 480 copy: the pin is 64px", () => {
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    const cover = "https://x.supabase.co/storage/v1/object/public/media/2026-10-22/y.jpeg";
+    expect(pinImage({ kind: "stop", posts: [{ coverImage: cover }] })).toBe(`${cover}.w480`);
+    expect(pinImage({ kind: "stop", posts: [{ coverImage: "https://example.com/y.jpg" }] })).toBe("https://example.com/y.jpg");
   });
 });

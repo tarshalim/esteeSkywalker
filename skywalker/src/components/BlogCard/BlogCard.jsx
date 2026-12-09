@@ -8,6 +8,7 @@ import { countryNameOf } from "../../lib/flags";
 import { formatBlogDate } from "../../lib/dateFilters";
 import { realCover } from "../../lib/media";
 import "./BlogCard.css";
+import WebImage from "../WebImage/WebImage";
 
 /**
  * Long place names wrap (never "…") and step down a little in size so a
@@ -28,9 +29,10 @@ const placeFontScale = (place) => {
  * `delay` seconds.
  *
  * @param {{ blog: object, tripName?: string, delay?: number }} props -
- *   `tripName` shows a small trip label (leave it out on a trip's own page).
+ *   `tripName` shows a small trip label (leave it out on a trip's own page);
+ *   `small` loads the 480px cover copy whatever the screen (footers, lists).
  */
-export default function BlogCard({ blog, tripName = "", delay = 0 }) {
+export default function BlogCard({ blog, tripName = "", delay = 0, small = false }) {
   const id = useId();
   const titleId = `${id}-title`;
   const factsId = `${id}-facts`;
@@ -57,7 +59,7 @@ export default function BlogCard({ blog, tripName = "", delay = 0 }) {
         <div className="blog-card-media">
           {realCover(blog.coverImage) ? (
             // Sized to the 4:3 frame so the card never reflows as the image arrives.
-            <img src={blog.coverImage} alt="" width="400" height="300" loading="lazy" decoding="async" />
+            <WebImage src={blog.coverImage} sizes="(max-width: 640px) 50vw, 400px" only={small ? 480 : null} width="400" height="300" loading="lazy" decoding="async" />
           ) : (
             <CoverPlaceholder variant="blog" seed={blog.id} compact />
           )}

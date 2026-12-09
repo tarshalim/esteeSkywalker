@@ -197,3 +197,19 @@ describe("photoBounds", () => {
     expect(boundsCenter(b).lng).toBeCloseTo(-180, 6);
   });
 });
+
+describe("parsePhotoCollection web copies", () => {
+  const feature = (id) => ({ type: "Feature", geometry: { type: "Point", coordinates: [103.85, 1.29] }, properties: { id, takenAt: "2025-04-23" } });
+
+  it("points at the import's 480/960 copies when its meta lists those widths", () => {
+    const [photo] = parsePhotoCollection({ type: "FeatureCollection", meta: { widths: [480, 960, 1600] }, features: [feature("a")] });
+    expect(photo.imageUrl).toBe("/photo-map/img/a.webp");
+    expect(photo.webCopies).toEqual({ w480: "/photo-map/img/a.w480.webp", w960: "/photo-map/img/a.w960.webp" });
+    expect(photo.thumbnailUrl).toBe("/photo-map/thumb/a.webp");
+  });
+
+  it("has none for an older import", () => {
+    const [photo] = parsePhotoCollection({ type: "FeatureCollection", features: [feature("a")] });
+    expect(photo.webCopies).toBeUndefined();
+  });
+});

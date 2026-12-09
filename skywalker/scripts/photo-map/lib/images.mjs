@@ -17,18 +17,30 @@ async function decodeInput(filePath) {
   return Buffer.from(jpeg);
 }
 
+// The smaller web copies written beside each image, as in the site's own
+// uploads (src/lib/webCopies.js): the viewer and grids load the smallest
+// that fits. The image itself is maxImageSize wide (1600 by default).
+export const SMALLER_WIDTHS = [480, 960];
+
+/** The image file, or its copy `width` wide: <id>.webp, <id>.w480.webp, <id>.w960.webp. */
+export const copyFileName = (id, width = null) => (width ? `${id}.w${width}.webp` : `${id}.webp`);
+
 /**
- * Writes the full-size image and the square thumbnail as WebP.
+ * Writes the image (maxImageSize wide, never enlarged), its 480 and 960px
+ * wide copies beside it, and the square marker thumbnail, all as WebP.
  * @returns {Promise<{ width: number, height: number }>}
  */
 export async function writePublishedImages(filePath, { imagePath, thumbPath, maxImageSize, thumbSize, quality }) {
   const input = await decodeInput(filePath);
   // .rotate() with no angle applies the EXIF orientation, then drops it.
   const base = () => sharp(input, { failOn: "error" }).rotate();
-  const info = await base()
-    .resize({ width: maxImageSize, height: maxImageSize, fit: "inside", withoutEnlargement: true })
-    .webp({ quality })
-    .toFile(imagePath);
+  const info = await base().resize({ width: maxImageSize, withoutEnlargement: true }).webp({ quality }).toFile(imagePath);
+  for (const width of SMALLER_WIDTHS) {
+    await base()
+      .resize({ width: Math.min(width, info.width) })
+      .webp({ quality })
+      .toFile(imagePath.replace(/\.webp$/, `.w${width}.webp`));
+  }
   await base()
     .resize({ width: thumbSize, height: thumbSize, fit: "cover", position: "attention" })
     .webp({ quality: Math.min(quality, 80) })

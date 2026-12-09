@@ -98,6 +98,8 @@ const toViewerItem = (photo, posts) => ({
   type: "image",
   url: photo.imageUrl,
   thumbUrl: photo.thumbnailUrl,
+  // 480/960 copies from the import, for the Grid and the viewer.
+  webCopies: photo.webCopies ?? null,
   // GeoNames place (import) or the site photo's city/country (lib/photoPlace).
   locationName: photo.placeName,
   placeLevel: "area",

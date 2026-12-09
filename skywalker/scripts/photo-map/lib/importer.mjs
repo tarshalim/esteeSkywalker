@@ -10,21 +10,22 @@
 //   5. place name: offline GeoNames, from the rounded position;
 //   6. images: re-encoded without metadata, named by a random id.
 //
-// Published: photos.geojson + img/<id>.webp + thumb/<id>.webp in the output
-// folder. Files there for photos no longer published are removed. Ids come
-// from the private manifest so they stay stable between runs.
+// Published: photos.geojson + img/<id>.webp (+ its .w480/.w960 copies) +
+// thumb/<id>.webp in the output folder. Files there for photos no longer
+// published are removed. Ids come from the private manifest so they stay
+// stable between runs.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { allowlistMatcher } from "./allowlist.mjs";
 import { GEONAMES_CREDIT, placeNameFor } from "./geonames.mjs";
-import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, writePublishedImages } from "./images.mjs";
+import { IMAGE_EXTENSIONS, SMALLER_WIDTHS, VIDEO_EXTENSIONS, copyFileName, writePublishedImages } from "./images.mjs";
 import { hasTakeoutSidecar, readPhotoFacts } from "./metadata.mjs";
 import { photoFingerprint } from "./siteIndex.mjs";
 import { publicPosition } from "./privacy.mjs";
 
-const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i;
+const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.w\d+)?\.webp$/i;
 
 /** Every file under `dir`, as paths relative to it with / separators. Skips dot-files and JSON sidecars. */
 async function listSourceFiles(dir) {
@@ -130,10 +131,18 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, site
       const info = await stat(abs);
       const previous = manifest.ids?.[rel];
       const id = previous?.id ?? randomUUID();
-      const imagePath = path.join(imgDir, `${id}.webp`);
-      const thumbPath = path.join(thumbDir, `${id}.webp`);
+      const imagePath = path.join(imgDir, copyFileName(id));
+      const thumbPath = path.join(thumbDir, copyFileName(id));
+      const copyPaths = SMALLER_WIDTHS.map((w) => path.join(imgDir, copyFileName(id, w)));
+      // An image from before the copies existed is made again, with them.
       const unchanged =
-        !force && previous && previous.size === info.size && previous.mtimeMs === info.mtimeMs && (await exists(imagePath)) && (await exists(thumbPath));
+        !force &&
+        previous &&
+        previous.size === info.size &&
+        previous.mtimeMs === info.mtimeMs &&
+        (await exists(imagePath)) &&
+        (await exists(thumbPath)) &&
+        (await Promise.all(copyPaths.map(exists))).every(Boolean);
       if (!dryRun && !unchanged) {
         await writePublishedImages(abs, { imagePath, thumbPath, ...config });
       }
@@ -159,7 +168,15 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, site
   published.sort((a, b) => a.sortKey - b.sortKey);
   const collection = {
     type: "FeatureCollection",
-    meta: { version: 1, imageBase: `${config.publicPath}img/`, thumbBase: `${config.publicPath}thumb/`, ext: "webp", credit: GEONAMES_CREDIT },
+    // widths: every image has these copies (lib/photoMap.js builds the srcset).
+    meta: {
+      version: 1,
+      imageBase: `${config.publicPath}img/`,
+      thumbBase: `${config.publicPath}thumb/`,
+      ext: "webp",
+      widths: [...SMALLER_WIDTHS, config.maxImageSize],
+      credit: GEONAMES_CREDIT,
+    },
     features: published.map((p) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [p.lng, p.lat] },
@@ -175,7 +192,7 @@ export async function runImport({ config, allowEntries, geoIndex, manifest, site
   if (!dryRun) {
     await writeFile(path.join(config.outputDir, "photos.geojson"), `${JSON.stringify(collection)}\n`);
     // Remove images of photos that are no longer published (only our own uuid files).
-    const keep = new Set(published.map((p) => `${p.id}.webp`));
+    const keep = new Set(published.flatMap((p) => [copyFileName(p.id), ...SMALLER_WIDTHS.map((w) => copyFileName(p.id, w))]));
     for (const dir of [imgDir, thumbDir]) {
       for (const name of await readdir(dir)) {
         if (UUID_FILE.test(name) && !keep.has(name)) await rm(path.join(dir, name));

@@ -12,7 +12,9 @@ const DEFAULTS = {
   allowlistFile: null,
   hiddenZones: [],
   defaultHiddenZoneRadiusKm: MIN_ZONE_RADIUS_KM,
-  maxImageSize: 2048,
+  // The published image's width; its 480/960 copies sit beside it. 1600 matches
+  // the site's own uploads (src/lib/webCopies.js).
+  maxImageSize: 1600,
   thumbSize: 256,
   quality: 82,
   placeSearchKm: 80,

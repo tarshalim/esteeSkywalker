@@ -21,6 +21,7 @@ import {
 import { findFont } from "../../../../lib/canvasFonts";
 import { DRAG_THRESHOLD } from "../../../../lib/canvasTap";
 import { useTap } from "./useTap";
+import WebImage from "../../../WebImage/WebImage";
 
 /**
  * Lays out a collage's tiles as a CSS grid (packed spans) or masonry columns,
@@ -227,7 +228,7 @@ export default function CollageElementContent({ element, editable, editing, acti
         }}
         onPointerDown={editing ? (e) => startTileDrag(e, item.id) : undefined}
       >
-        {item.src && <img src={item.src} alt={item.caption || ""} draggable={false} className="h-full w-full object-cover" />}
+        {item.src && <WebImage src={item.src} sizes="measure" alt={item.caption || ""} draggable={false} className="h-full w-full object-cover" />}
 
         {editing ? (
           <>

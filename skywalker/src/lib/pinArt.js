@@ -132,7 +132,8 @@ export function drawPhotoPinImage(image, diameter, placeholder = "#cfd8dc") {
 
 /**
  * Loads an image for canvas drawing (CORS-enabled, so the canvas can be
- * read back). Resolves null when it can't be loaded or read.
+ * read back). Resolves null when it can't be loaded or read. A web copy
+ * that isn't there yet (lib/webCopies) falls back to the photo's saved address.
  */
 export function loadPinPhoto(url) {
   return new Promise((resolve) => {
@@ -140,7 +141,8 @@ export function loadPinPhoto(url) {
     img.crossOrigin = "anonymous";
     img.decoding = "async";
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    const saved = typeof url === "string" ? url.replace(/\.w(480|960)$/, "") : url;
+    img.onerror = () => (saved !== url ? loadPinPhoto(saved).then(resolve) : resolve(null));
     img.src = url;
   });
 }

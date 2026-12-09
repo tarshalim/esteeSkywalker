@@ -42,6 +42,7 @@ import { shouldBlockLeave, weatherForDirtyCheck } from "../../lib/unsavedChanges
 import { accountDisplayName, useAuth } from "../../lib/auth";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import "./BlogEditor.css";
+import WebImage from "../../components/WebImage/WebImage";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -927,7 +928,7 @@ export default function BlogEditor() {
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleCoverDrop}
         >
-          {coverImage ? <img src={coverImage} alt="Cover" /> : <div className="editor-cover-empty">Click or drop to add a cover image</div>}
+          {coverImage ? <WebImage src={coverImage} sizes="(max-width: 768px) 100vw, 720px" alt="Cover" /> : <div className="editor-cover-empty">Click or drop to add a cover image</div>}
           <div className="editor-cover-overlay">Change cover image</div>
           <input ref={coverInputRef} type="file" accept="image/*" hidden onChange={handleCoverPick} />
         </div>

@@ -25,6 +25,7 @@ import { joinNames, newBlogInTripPath, ticketCode, travellerNames, tripCountryCo
 import Barcode from "./Barcode";
 import CountryFlags from "./CountryFlags";
 import "./TripStories.css";
+import WebImage from "../WebImage/WebImage";
 
 /** At most this many post slips fan out of an envelope. */
 const MAX_SLIPS = 3;
@@ -369,7 +370,7 @@ function StorySlip({ post, open }) {
           <span className="trip-env-slip-date">{formatBlogDate(post)}</span>
         </span>
         {thumb && thumb !== brokenThumb && (
-          <img className="trip-env-slip-avatar" src={thumb} alt="" loading="lazy" onError={() => setBrokenThumb(thumb)} />
+          <WebImage className="trip-env-slip-avatar" src={thumb} sizes="42px" loading="lazy" onError={() => setBrokenThumb(thumb)} />
         )}
       </span>
       <span className={`trip-env-slip-snippet${isFallback ? " is-fallback" : ""}`}>{text}</span>
@@ -515,7 +516,7 @@ function TripEnvelope({ trip, posts, photoCount, destination, countryCodes, canE
 
             <div className="trip-pass-body">
               {cover ? (
-                <img className="trip-pass-thumb" src={cover} alt="" loading="lazy" />
+                <WebImage className="trip-pass-thumb" src={cover} sizes="46px" loading="lazy" />
               ) : (
                 <CoverPlaceholder variant="trip" seed={trip.id} compact className="trip-pass-thumb" />
               )}

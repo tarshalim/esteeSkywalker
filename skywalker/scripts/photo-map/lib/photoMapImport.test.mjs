@@ -229,9 +229,11 @@ describe("runImport (end to end)", { timeout: 30_000 }, () => {
     }
     expect(collection.meta.credit).toMatch(/GeoNames/);
 
-    // Written files: named by id only, and carrying no EXIF/GPS.
+    // Written files: named by id only (the image and its 480/960 copies),
+    // and carrying no EXIF/GPS.
     const imgs = await readdir(path.join(out, "img"));
-    expect(imgs.sort()).toEqual(props.map((p) => `${p.id}.webp`).sort());
+    expect(imgs.sort()).toEqual(props.flatMap((p) => [`${p.id}.webp`, `${p.id}.w480.webp`, `${p.id}.w960.webp`]).sort());
+    expect(collection.meta.widths).toEqual([480, 960, 256]);
     for (const sub of ["img", "thumb"]) {
       for (const name of await readdir(path.join(out, sub))) {
         const meta = await sharp(await readFile(path.join(out, sub, name))).metadata();

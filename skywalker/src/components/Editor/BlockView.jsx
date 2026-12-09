@@ -3,6 +3,7 @@ import { BLOCK_KIND, isEmbedUrl, toEmbedUrl } from "../../lib/blocks";
 import { fileToUrl } from "../../lib/files";
 import { withFirstFramePoster } from "../../lib/media";
 import "./BlockView.css";
+import WebImage from "../WebImage/WebImage";
 
 const TEXT_TAGS = { h1: "h1", h2: "h2", quote: "blockquote", paragraph: "p" };
 
@@ -111,8 +112,9 @@ export default function BlockView({ block, editable, onChange, onDelete, onFocus
         <figure className="block-figure" ref={containerRef} style={{ width: `${block.width ?? 100}%` }}>
           {editable && <input ref={imageInputRef} type="file" accept="image/*" hidden onChange={handlePick} />}
           {block.src ? (
-            <img
+            <WebImage
               src={block.src}
+              sizes="(max-width: 768px) 100vw, 760px"
               alt={block.caption || ""}
               className="block-image"
               onClick={() => editable && imageInputRef.current?.click()}

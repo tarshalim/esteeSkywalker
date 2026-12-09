@@ -25,6 +25,7 @@ import PhotoLightbox from "../../components/PhotoLightbox/PhotoLightbox";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import "./TripDetail.css";
 import { photoArea } from "../../lib/photoPlace";
+import WebImage from "../../components/WebImage/WebImage";
 
 const VIEW_GRID = "grid";
 const VIEW_JOURNEY = "journey";
@@ -164,7 +165,7 @@ export default function TripDetail() {
 
             <div className="trip-detail-pass-body">
               {cover ? (
-                <img className="trip-detail-pass-cover" src={cover} alt="" />
+                <WebImage className="trip-detail-pass-cover" src={cover} sizes="120px" />
               ) : (
                 <CoverPlaceholder variant="trip" seed={trip.id} compact className="trip-detail-pass-cover" />
               )}

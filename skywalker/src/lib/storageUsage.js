@@ -1,4 +1,5 @@
-import { supabase } from "./supabase";
+import { MEDIA_BUCKET, supabase } from "./supabase";
+import { ORIGINALS_BUCKET } from "./webCopies";
 
 // Supabase Free plan quotas. Not readable from the database, so keep these in
 // step with https://supabase.com/pricing if the plan changes.
@@ -56,7 +57,7 @@ export function fileKind(bucket, mimetype, name = "") {
 }
 
 export function normalizeFiles(raw) {
-  return (raw ?? []).map((f) => ({
+  const files = (raw ?? []).map((f) => ({
     key: `${f.bucket}/${f.name}`,
     bucket: f.bucket,
     name: f.name,
@@ -66,6 +67,51 @@ export function normalizeFiles(raw) {
     createdAt: f.created_at ?? null,
     refs: (f.refs ?? []).map((r) => ({ kind: r.kind, id: r.id, title: r.title })),
   }));
+  return groupWebCopies(files);
+}
+
+const COPY_NAME = /^(.*)\.w(480|960)$/;
+
+/**
+ * A photo's web copies (media/<path>.w480, .w960) and its private original
+ * (media-originals/<path>) belong to the photo (lib/webCopies.js): nothing
+ * references them by address, so on their own they'd look unused and be
+ * offered for deletion. They become `parts` of the photo's row: its size
+ * includes them, it shares its "used by", and deleting it deletes them.
+ *
+ * Left on their own: copies whose photo is gone (really unused), and
+ * private originals whose photo is gone (`privateOriginal`, never offered
+ * in "delete all unused": it may be the only full-size copy left).
+ */
+export function groupWebCopies(files) {
+  const byKey = new Map(files.map((f) => [f.key, f]));
+  const parentOf = (f) => {
+    if (f.bucket === ORIGINALS_BUCKET) return byKey.get(`${MEDIA_BUCKET}/${f.name}`) ?? null;
+    const m = f.bucket === MEDIA_BUCKET && COPY_NAME.exec(f.name);
+    return m ? byKey.get(`${MEDIA_BUCKET}/${m[1]}`) ?? null : null;
+  };
+  const partLabel = (f) => (f.bucket === ORIGINALS_BUCKET ? "original" : `${COPY_NAME.exec(f.name)[2]}px copy`);
+
+  const parts = new Map(); // parent key -> parts
+  for (const f of files) {
+    const parent = parentOf(f);
+    if (parent) parts.set(parent.key, [...(parts.get(parent.key) ?? []), { ...f, label: partLabel(f) }]);
+  }
+  return files
+    .filter((f) => !parentOf(f))
+    .map((f) => {
+      const own = parts.get(f.key);
+      if (own) return { ...f, ownBytes: f.bytes, bytes: f.bytes + own.reduce((s, p) => s + p.bytes, 0), parts: own };
+      return f.bucket === ORIGINALS_BUCKET ? { ...f, kind: "photo", privateOriginal: true } : f;
+    });
+}
+
+/** Files "Delete all unused" may take: unreferenced, and never a private original on its own. */
+export const isUnused = (f) => f.refs.length === 0 && !f.privateOriginal;
+
+/** The 480 copy of a grouped photo, for a small preview; else the file itself. */
+export function previewPart(file) {
+  return file.parts?.find((p) => p.label === "480px copy") ?? file;
 }
 
 /** { count, bytes } per kind plus "all", for summary chips. */
@@ -98,8 +144,16 @@ export function deleteConfirmText(files) {
 }
 
 export function publicFileUrl(file) {
-  if (!supabase) return "";
+  if (!supabase || file.bucket === ORIGINALS_BUCKET) return "";
   return supabase.storage.from(file.bucket).getPublicUrl(file.name).data.publicUrl;
+}
+
+/** A short-lived link to a photo's private original (admins only; a minute is enough to open it). */
+export async function originalFileUrl(name) {
+  if (!supabase) return "";
+  const { data, error } = await supabase.storage.from(ORIGINALS_BUCKET).createSignedUrl(name, 60);
+  if (error) throw error;
+  return data.signedUrl;
 }
 
 /**
@@ -110,7 +164,10 @@ export function publicFileUrl(file) {
 export async function deleteStorageFiles(files) {
   if (!supabase || files.length === 0) return;
   const byBucket = new Map();
-  for (const f of files) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.name]);
+  // A grouped photo goes with its web copies and private original.
+  for (const f of files.flatMap((file) => [file, ...(file.parts ?? [])])) {
+    byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.name]);
+  }
   for (const [bucket, names] of byBucket) {
     const { data, error } = await supabase.storage.from(bucket).remove(names);
     if (error) throw error;

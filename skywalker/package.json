@@ -16,9 +16,11 @@
     "pwa-assets": "node scripts/generate-pwa-assets.mjs",
     "scrapbook-art": "node scripts/extract-scrapbook-art.mjs",
     "photo-map": "node scripts/photo-map/import.mjs",
-    "photo-privacy:audit": "node scripts/photo-privacy/audit-gps.mjs"
+    "photo-privacy:audit": "node scripts/photo-privacy/audit-gps.mjs",
+    "web-copies": "node scripts/web-copies/web-copies.mjs"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "@supabase/supabase-js": "^2.118.0",
     "exifr": "^7.1.3",
     "flag-icons": "^7.6.0",

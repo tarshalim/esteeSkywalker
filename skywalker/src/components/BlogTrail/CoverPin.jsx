@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
+import WebImage from "../WebImage/WebImage";
 import { realCover } from "../../lib/media";
 
 /**
@@ -42,9 +43,9 @@ export default function CoverPin({ ref, blog, index, isActive, glow = false, onC
           className="relative size-[clamp(78px,11vh,112px)] -rotate-45 rounded-[50%_50%_50%_0] border-[5px] border-white bg-yellow-400 shadow-[0_10px_24px_rgba(15,23,42,0.35)]"
         >
           {realCover(blog.coverImage) ? (
-            <img
+            <WebImage
               src={blog.coverImage}
-              alt=""
+              sizes="112px"
               draggable={false}
               decoding="async"
               className="absolute inset-[3px] h-[calc(100%-6px)] w-[calc(100%-6px)] rotate-45 select-none rounded-full object-cover"

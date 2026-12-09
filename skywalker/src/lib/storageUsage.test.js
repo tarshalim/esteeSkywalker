@@ -18,7 +18,8 @@ vi.mock(import("./supabase"), async (importOriginal) => ({
   },
 }));
 
-const { deleteStorageFiles, fileKind, formatBytes, normalizeFiles, normalizeUsage, quota, summarizeFiles } = await import(
+const { deleteStorageFiles, fileKind, formatBytes, isUnused, normalizeFiles, normalizeUsage, previewPart, quota, summarizeFiles } =
+  await import(
   "./storageUsage"
 );
 
@@ -127,5 +128,44 @@ describe("normalizeFiles / summarizeFiles", () => {
 
   it("treats a null payload as no files", () => {
     expect(normalizeFiles(null)).toEqual([]);
+  });
+});
+
+describe("web copies in the file list", () => {
+  const raw = [
+    { bucket: "media", name: "d/a.jpg", bytes: 300, mimetype: "image/webp", refs: [{ kind: "blog", id: "b1", title: "Post" }] },
+    { bucket: "media", name: "d/a.jpg.w480", bytes: 20, mimetype: "image/webp" },
+    { bucket: "media", name: "d/a.jpg.w960", bytes: 80, mimetype: "image/webp" },
+    { bucket: "media-originals", name: "d/a.jpg", bytes: 4000, mimetype: "image/jpeg" },
+    { bucket: "media", name: "d/gone.jpg.w480", bytes: 10, mimetype: "image/webp" },
+    { bucket: "media-originals", name: "d/gone.jpg", bytes: 3000, mimetype: "image/jpeg" },
+  ];
+
+  it("folds a photo's copies and private original into its row, size included", () => {
+    const files = normalizeFiles(raw);
+    const photo = files.find((f) => f.key === "media/d/a.jpg");
+    expect(photo).toMatchObject({ bytes: 4400, ownBytes: 300 });
+    expect(photo.parts.map((p) => p.label)).toEqual(["480px copy", "960px copy", "original"]);
+    expect(previewPart(photo).name).toBe("d/a.jpg.w480");
+    expect(files.map((f) => f.key)).toEqual(["media/d/a.jpg", "media/d/gone.jpg.w480", "media-originals/d/gone.jpg"]);
+    expect(summarizeFiles(files).all.bytes).toBe(7410);
+  });
+
+  it("never offers a lone private original in 'delete all unused', but does a lone copy", () => {
+    const files = normalizeFiles(raw);
+    expect(files.filter(isUnused).map((f) => f.key)).toEqual(["media/d/gone.jpg.w480"]);
+    expect(files.find((f) => f.bucket === "media-originals")).toMatchObject({ privateOriginal: true, kind: "photo" });
+  });
+
+  it("deletes a grouped photo together with its copies and original", async () => {
+    fake.calls = [];
+    fake.allowed = new Set(["media", "media-originals"]);
+    fake.error = null;
+    const [photo] = normalizeFiles(raw);
+    await deleteStorageFiles([photo]);
+    expect(fake.calls).toEqual([
+      { bucket: "media", names: ["d/a.jpg", "d/a.jpg.w480", "d/a.jpg.w960"] },
+      { bucket: "media-originals", names: ["d/a.jpg"] },
+    ]);
   });
 });
