@@ -115,6 +115,11 @@ describe("isShownByStop", () => {
   it("is false for a virtual pin", () => {
     expect(isShownByStop(storyPin([{ lat: 35, lng: 135 }], { virtual: true }))).toBe(false);
   });
+
+  it("counts a stop read from the trip's stories", () => {
+    const story = { id: "s", status: "published", startDate: "2024-01-01", location: { name: "Kyoto", lat: 35.05, lng: 135 } };
+    expect(isShownByStop({ ...pin("loc", 0), trips: [{ id: "t", stops: [], posts: [story] }] })).toBe(true);
+  });
 });
 
 describe("materializePin", () => {

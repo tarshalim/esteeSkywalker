@@ -34,7 +34,7 @@ import { createPhoto, getPhotos } from "../../lib/photoStore";
 import { photoArea } from "../../lib/photoPlace";
 import { collectMedia } from "../../lib/media";
 import { deleteTrip, getTrips, saveTrip } from "../../lib/tripStore";
-import { allCompanions, stopHasCoords, stopPinsOf, tripContinents, tripCountries } from "../../lib/hierarchy";
+import { allCompanions, routeStops, stopHasCoords, stopPinsOf, tripContinents, tripCountries } from "../../lib/hierarchy";
 import { getBlogs, setBlogsPin } from "../../lib/blogStore";
 import * as pinStore from "../../lib/pinStore";
 import { buildStoryPins, isShownByStop, materializePin, pinsNear } from "../../lib/pinStore";
@@ -117,7 +117,7 @@ const toViewerItem = (photo, posts) => ({
 
 /** "pin=…&trip=…&stop=…" for the editor/gallery deep links that start inside a location (and trip, and stop). */
 const hierarchyQuery = (pin, trip, stop = null) =>
-  new URLSearchParams({ pin: pin.id, ...(trip && { trip: trip.id }), ...(trip && stop && { stop: stop.stopId }) }).toString();
+  new URLSearchParams({ pin: pin.id, ...(trip && { trip: trip.id }), ...(trip && stop?.stopId && { stop: stop.stopId }) }).toString();
 
 /**
  * State-owning container for the interactive globe experience — rendered
@@ -308,7 +308,7 @@ export default function GlobeExplorer({
   const tripPlaces = useCallback(
     (trip) =>
       uniquePlaces(
-        (trip.stops ?? []).map((s) =>
+        [...(trip.stops ?? []), ...routeStops(trip).filter((s) => s.fromStories)].map((s) =>
           makePlace({ continent: s.continent, countryCode: s.countryCode, country: s.country, city: s.locationName }, countryFeatures)
         )
       ),
@@ -350,7 +350,7 @@ export default function GlobeExplorer({
               p.placeName,
               p.note,
               p.posts.map((b) => b.title),
-              p.trips.map((t) => [t.title, allCompanions(t), t.stops.map((s) => s.locationName), tripCountries(t), tripContinents(t)]),
+              p.trips.map((t) => [t.title, allCompanions(t), [...t.stops, ...routeStops(t).filter((s) => s.fromStories)].map((s) => s.locationName), tripCountries(t), tripContinents(t)]),
               p.photos.map((ph) => [ph.caption, ph.tags])
             )
           )
@@ -363,7 +363,7 @@ export default function GlobeExplorer({
     () =>
       visibleCustomPins.flatMap((pin) =>
         pin.trips
-          .filter((t) => t.stops?.length > 0 && (!placeFilterActive || matchesPlace(tripPlaces(t), tripYears(t))))
+          .filter((t) => routeStops(t).length > 0 && (!placeFilterActive || matchesPlace(tripPlaces(t), tripYears(t))))
           .map((trip) => ({ trip, pinId: pin.id }))
       ),
     [visibleCustomPins, placeFilterActive, matchesPlace, tripPlaces]

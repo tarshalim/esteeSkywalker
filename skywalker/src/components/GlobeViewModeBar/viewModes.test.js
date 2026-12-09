@@ -38,6 +38,21 @@ describe("tripsOnGlobe", () => {
     expect(list[0].stops).toHaveLength(2);
     expect(list[0].stops[0].pinId).toBe("p2");
   });
+
+  it("lists a trip with no itinerary stops by its published stories' places", () => {
+    const post = (id, lat, startDate, status = "published") => ({
+      id, status, startDate, endDate: null, location: { name: id, lat, lng: 100 }, countryName: "", countryCode: "",
+    });
+    const storiesOnly = {
+      ...trip("stories", "2024-03-01", []),
+      posts: [post("later", 20, "2024-03-05"), post("first", 10, "2024-03-02"), post("draft", 30, "2024-03-03", "draft")],
+    };
+    const noLocation = { ...trip("bare", "2024-04-01", []), posts: [{ id: "x", status: "published", location: { name: "" } }] };
+    const list = tripsOnGlobe([{ trip: storiesOnly, pinId: "p1" }, { trip: noLocation, pinId: "p2" }]);
+    expect(list.map((t) => t.trip.id)).toEqual(["stories"]);
+    expect(list[0].stops.map((s) => s.locationName)).toEqual(["first", "later"]);
+    expect(list[0].stops[0]).toMatchObject({ stopId: null, order: 1, stopCount: 2, posts: [storiesOnly.posts[1]] });
+  });
 });
 
 describe("tripFlyTarget", () => {

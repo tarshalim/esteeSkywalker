@@ -3,6 +3,7 @@ import { createCollection } from "./collection";
 import { notifyDataChanged } from "./liveSync";
 import { countryContainingPoint, distanceKm, formatCoords, hasCoords, roundPublicCoord } from "./geo";
 import { cityFromPlaceName } from "./geocode";
+import { routeStops } from "./hierarchy";
 import { supabase } from "./supabase";
 import { MOCK_KEYS, cascadePinDelete } from "./mockCascades";
 
@@ -122,7 +123,7 @@ export function autoPinFor(candidates, point) {
 export function isShownByStop(storyPin) {
   if (storyPin.virtual || !hasCoords(storyPin)) return false;
   return storyPin.trips.some((trip) =>
-    (trip.stops ?? []).some((stop) => hasCoords(stop) && distanceKm(stop, storyPin) <= PIN_MERGE_RADIUS_KM)
+    routeStops(trip).some((stop) => distanceKm(stop, storyPin) <= PIN_MERGE_RADIUS_KM)
   );
 }
 

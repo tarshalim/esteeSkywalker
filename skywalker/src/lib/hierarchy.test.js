@@ -1,5 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { sortPostsByJourney, validateTrip } from "./hierarchy";
+import { journeyLegs, routeStops, sortPostsByJourney, storyStops, validateTrip } from "./hierarchy";
+
+describe("storyStops / routeStops", () => {
+  const post = (id, name, lat, lng, startDate, extra = {}) => ({
+    id, status: "published", startDate, endDate: null, location: { name, lat, lng }, countryName: "Japan", countryCode: "JP", ...extra,
+  });
+
+  it("reads a route from published, geolocated stories in date order", () => {
+    const trip = {
+      posts: [
+        post("b", "Osaka", 34.69, 135.5, "2024-05-03"),
+        post("a", "Kyoto", 35.01, 135.77, "2024-05-01"),
+        post("d", "Nara", 34.68, 135.8, "2024-05-02", { status: "draft" }),
+        post("e", "", undefined, undefined, "2024-05-02"),
+      ],
+    };
+    const stops = storyStops(trip);
+    expect(stops.map((s) => s.locationName)).toEqual(["Kyoto", "Osaka"]);
+    expect(stops[0]).toMatchObject({ id: "story:a", fromStories: true, postIds: ["a"], country: "Japan", sequenceOrder: 0 });
+    expect(journeyLegs(trip)).toHaveLength(1);
+  });
+
+  it("makes the same place twice in a row one stop, but not a return later", () => {
+    const trip = {
+      posts: [
+        post("a", "Kyoto", 35.01, 135.77, "2024-05-01"),
+        post("b", "kyoto ", 35.02, 135.78, "2024-05-02", { endDate: "2024-05-04" }),
+        post("c", "Gion", 35.0037, 135.7751, "2024-05-05"),
+        post("d", "Osaka", 34.69, 135.5, "2024-05-06"),
+        post("e", "Kyoto", 35.01, 135.77, "2024-05-07"),
+      ],
+    };
+    const stops = storyStops(trip);
+    expect(stops.map((s) => s.postIds)).toEqual([["a", "b", "c"], ["d"], ["e"]]);
+    expect(stops[0]).toMatchObject({ startDate: "2024-05-01", endDate: "2024-05-05" });
+  });
+
+  it("prefers placed itinerary stops over stories", () => {
+    const itinerary = { id: "s1", lat: 1, lng: 2, startDate: "2024-05-01", locationName: "Here" };
+    const trip = { stops: [itinerary, { id: "s2", lat: null, lng: null }], posts: [post("a", "Kyoto", 35, 135, "2024-05-01")] };
+    expect(routeStops(trip)).toEqual([itinerary]);
+    expect(routeStops({ stops: [{ id: "s2", lat: null, lng: null }], posts: trip.posts })[0].fromStories).toBe(true);
+    expect(routeStops({})).toEqual([]);
+  });
+});
 
 describe("sortPostsByJourney", () => {
   const ids = (posts) => posts.map((p) => p.id);

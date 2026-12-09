@@ -104,17 +104,82 @@ export function blankStop(stops, tripStart, tripEnd) {
  * @param {Trip} trip
  */
 export function journeyLegs(trip) {
-  const placed = sortStops(trip.stops ?? []).filter(stopHasCoords);
+  const placed = routeStops(trip);
   return placed.slice(1).map((to, i) => ({ from: placed[i], to, index: i }));
+}
+
+// Two stories in a row this close (or with the same place name) are one stop.
+const SAME_PLACE_DEG = 0.01;
+const samePlace = (stop, post) => {
+  const name = (post.location?.name ?? "").trim().toLowerCase();
+  if (name && name === stop.locationName.trim().toLowerCase()) return true;
+  return Math.abs(stop.lat - post.location.lat) < SAME_PLACE_DEG && Math.abs(stop.lng - post.location.lng) < SAME_PLACE_DEG;
+};
+
+/**
+ * A trip's route read from its stories, for trips with no placed itinerary
+ * stops: each published, geolocated post in journey order is a stop, and the
+ * same place twice in a row is one stop. A post dated over the whole trip
+ * counts from its start date. Never saved: `fromStories` marks these, and
+ * `postIds` names the posts at each.
+ * @param {{ posts?: import("../types/hierarchy").BlogPost[] }} trip
+ * @returns {(TripStop & { fromStories: true, postIds: string[] })[]}
+ */
+export function storyStops(trip) {
+  const posts = sortPostsByJourney(
+    (trip.posts ?? []).filter((p) => p.status === "published" && stopHasCoords(p.location))
+  );
+  const stops = [];
+  for (const post of posts) {
+    const start = postStart(post) ?? "";
+    const end = post.endDate || start;
+    const prev = stops.at(-1);
+    if (prev && samePlace(prev, post)) {
+      prev.postIds.push(post.id);
+      if (end > prev.endDate) prev.endDate = end;
+      continue;
+    }
+    stops.push({
+      id: `story:${post.id}`,
+      locationName: post.location.name || post.city || "",
+      country: post.countryName ?? "",
+      countryCode: post.countryCode ?? "",
+      continent: post.continent ?? "",
+      lat: post.location.lat,
+      lng: post.location.lng,
+      startDate: start,
+      endDate: end,
+      sequenceOrder: stops.length,
+      fromStories: true,
+      postIds: [post.id],
+    });
+  }
+  return stops;
+}
+
+/**
+ * The placed stops the globe draws for a trip, in journey order: its
+ * itinerary stops, or — when none of those is placed — its stories' places
+ * (storyStops), so a trip told only through stories still shows its route.
+ * @param {{ stops?: TripStop[], posts?: import("../types/hierarchy").BlogPost[] }} trip
+ */
+export function routeStops(trip) {
+  const placed = sortStops(trip?.stops ?? []).filter(stopHasCoords);
+  return placed.length > 0 ? placed : storyStops(trip ?? {});
 }
 
 /**
  * The posts set at `stop`: those naming it, plus — on a single-stop trip,
  * where "anywhere on the trip" can only mean there — those naming no stop.
+ * A stop read from stories holds the posts it was read from.
  * @param {{ stops?: TripStop[], posts?: import("../types/hierarchy").BlogPost[] }} trip
  * @param {TripStop} stop
  */
 function postsAtStop(trip, stop) {
+  if (stop.fromStories) {
+    const ids = new Set(stop.postIds);
+    return (trip.posts ?? []).filter((p) => ids.has(p.id));
+  }
   const onlyStop = (trip.stops ?? []).length === 1;
   return (trip.posts ?? []).filter((p) => p.stopId === stop.id || (onlyStop && !p.stopId));
 }
@@ -128,11 +193,12 @@ function postsAtStop(trip, stop) {
  * @returns {import("../types/hierarchy").StopPin[]}
  */
 export function stopPinsOf(trip, locationId = trip.locationId) {
-  const placed = sortStops(trip.stops ?? []).filter(stopHasCoords);
+  const placed = routeStops(trip);
   return placed.map((stop, i) => ({
     ...stop,
     id: `stop:${trip.id}:${stop.id}`,
-    stopId: stop.id,
+    // A stop read from stories is no itinerary row: nothing to file a new post under.
+    stopId: stop.fromStories ? null : stop.id,
     tripId: trip.id,
     pinId: locationId,
     tripTitle: trip.title,

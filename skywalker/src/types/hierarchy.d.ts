@@ -193,7 +193,11 @@ export interface TripNode extends Trip {
 export interface StopPin extends TripStop {
   /** `stop:<tripId>:<stopId>`, unique across trips. */
   id: string;
-  stopId: TripStop["id"];
+  /** Null for a stop read from the trip's stories (hierarchy.storyStops), which is no itinerary row. */
+  stopId: TripStop["id"] | null;
+  /** Set on a stop read from stories, with the posts it was read from. */
+  fromStories?: true;
+  postIds?: string[];
   tripId: Trip["id"];
   /** The trip's home Location. */
   pinId: Location["id"];
