@@ -20,3 +20,12 @@ describe("WebImage", () => {
     expect(html).toContain('sizes="50vw"');
   });
 });
+
+describe("WebImage with given copies (photo map)", () => {
+  it("uses them even with web copies off: the import made them", () => {
+    const copies = { w480: "/photo-map/img/a.w480.webp", w960: "/photo-map/img/a.w960.webp" };
+    const html = renderToStaticMarkup(<WebImage src="/photo-map/img/a.webp" copies={copies} sizes="100vw" />);
+    expect(html).toContain('src="/photo-map/img/a.w960.webp"');
+    expect(html).toContain('srcSet="/photo-map/img/a.w480.webp 480w, /photo-map/img/a.w960.webp 960w, /photo-map/img/a.webp 1600w"');
+  });
+});

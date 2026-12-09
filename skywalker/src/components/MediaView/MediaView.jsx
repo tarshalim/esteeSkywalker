@@ -11,9 +11,13 @@ export default function MediaView({ item, variant = "thumb", alt = "" }) {
   const isThumb = variant === "thumb";
 
   if (item.type !== "video") {
+    // Photo-map photos bring their copies (item.webCopies); then the full
+    // image is the 1600 one even for a thumbnail, and the srcset picks.
+    const copies = item.webCopies ?? null;
     return (
       <WebImage
-        src={isThumb ? item.thumbUrl || item.url : item.url}
+        src={isThumb && !copies ? item.thumbUrl || item.url : item.url}
+        copies={copies}
         sizes={isThumb ? "(max-width: 640px) 50vw, 240px" : "100vw"}
         alt={alt}
         loading={isThumb ? "lazy" : undefined}

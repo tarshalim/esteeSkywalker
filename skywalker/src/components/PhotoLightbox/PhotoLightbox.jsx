@@ -9,7 +9,7 @@ import PhotoInfoPanel from "./PhotoInfoPanel";
 import "./PhotoLightbox.css";
 import { photoArea } from "../../lib/photoPlace";
 import { useHideTabBar } from "../../lib/tabBar";
-import { fittingCopyUrl } from "../../lib/webCopies";
+import { fittingItemUrl } from "../../lib/webCopies";
 
 const FOCUSABLE = 'button, a[href], [tabindex]:not([tabindex="-1"]), video[controls], iframe';
 
@@ -156,7 +156,7 @@ export default function PhotoLightbox({ photo, onClose, photos = null, onNavigat
   useEffect(() => {
     for (const p of [prev, next]) {
       // The copy that fills the screen, as MediaView will ask for it.
-      if (p && p.type !== "video" && p.url) new Image().src = fittingCopyUrl(p.url, window.innerWidth);
+      if (p && p.type !== "video" && p.url) new Image().src = fittingItemUrl(p, window.innerWidth);
     }
   }, [prev, next]);
 

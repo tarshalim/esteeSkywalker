@@ -5,6 +5,7 @@ import {
   copyPaths,
   copySizes,
   fittingCopyUrl,
+  fittingItemUrl,
   hasWebCopies,
   newPhotoPath,
   responsiveImage,
@@ -133,5 +134,18 @@ describe("fittingCopyUrl", () => {
 
   it("is the saved address while copies are off", () => {
     expect(fittingCopyUrl(photo, 300, 1)).toBe(photo);
+  });
+});
+
+describe("fittingItemUrl", () => {
+  it("uses a photo-map photo's own copies, whatever the web copies switch says", () => {
+    const item = { url: "/photo-map/img/a.webp", webCopies: { w480: "/photo-map/img/a.w480.webp", w960: "/photo-map/img/a.w960.webp" } };
+    expect(fittingItemUrl(item, 390, 1)).toBe(item.webCopies.w480);
+    expect(fittingItemUrl(item, 390, 2)).toBe(item.webCopies.w960);
+    expect(fittingItemUrl(item, 1280, 2)).toBe(item.url);
+  });
+
+  it("falls back to the address rule for other photos", () => {
+    expect(fittingItemUrl({ url: "https://example.com/a.jpg" }, 300, 1)).toBe("https://example.com/a.jpg");
   });
 });

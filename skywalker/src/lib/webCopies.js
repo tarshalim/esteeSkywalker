@@ -109,6 +109,17 @@ export function fittingCopyUrl(url, cssPx, dpr = globalThis.devicePixelRatio || 
   return webCopyUrl(url, WEB_WIDTHS.find((w) => w >= need) ?? FULL_WIDTH);
 }
 
+/**
+ * fittingCopyUrl for a gallery item: its own copies when it brings them
+ * (photo-map photos' `webCopies`), else those following from its address.
+ */
+export function fittingItemUrl(item, cssPx, dpr = globalThis.devicePixelRatio || 1) {
+  const copies = item?.webCopies;
+  if (!copies?.w480 || !copies?.w960) return fittingCopyUrl(item?.url, cssPx, dpr);
+  const need = cssPx * dpr;
+  return need <= 480 ? copies.w480 : need <= 960 ? copies.w960 : item.url;
+}
+
 /** A single small copy (480) for places that can't take a srcset: map markers, tiny thumbnails. */
 export function smallImage(url) {
   return webCopiesEnabled() && hasWebCopies(url) ? webCopyUrl(url, 480) : url;

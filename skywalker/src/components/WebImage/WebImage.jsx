@@ -13,10 +13,14 @@ const MEASURE = "measure";
  * Anything that isn't an uploaded photo (a pasted link, a data URL, a
  * sticker) renders as a plain <img>.
  *
+ * `copies` ({ w480, w960 }) gives the smaller copies directly, for photos
+ * whose copies don't follow from the address (the photo map's); `src` is
+ * then the 1600px image.
+ *
  * If a copy is missing (a photo the W3 script hasn't reached yet), it falls
  * back to the saved address, which always works.
  */
-const WebImage = forwardRef(function WebImage({ src, sizes, alt = "", onError, ...rest }, forwardedRef) {
+const WebImage = forwardRef(function WebImage({ src, sizes, copies = null, alt = "", onError, ...rest }, forwardedRef) {
   // Remembered per address, so a new src gets its copies tried again.
   const [failedSrc, setFailedSrc] = useState(null);
   const measuring = sizes === MEASURE && webCopiesEnabled() && hasWebCopies(src);
@@ -39,7 +43,15 @@ const WebImage = forwardRef(function WebImage({ src, sizes, alt = "", onError, .
   }, [measuring, src]);
 
   const waiting = measuring && !measured;
-  const image = failedSrc === src ? { src } : waiting ? { src: null } : responsiveImage(src, measuring ? measured : sizes);
+  const given = copies?.w480 && copies?.w960 && sizes !== MEASURE;
+  const image =
+    failedSrc === src
+      ? { src }
+      : waiting
+        ? { src: null }
+        : given
+          ? { src: copies.w960, srcSet: `${copies.w480} 480w, ${copies.w960} 960w, ${src} 1600w`, sizes }
+          : responsiveImage(src, measuring ? measured : sizes);
   return (
     <img
       ref={ref}
