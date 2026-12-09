@@ -5,6 +5,7 @@ import { clusterPhotosByLocation, escapeHtml, featureCountryCode } from "../../l
 import { formatDateRange } from "../../lib/dateFilters";
 import { journeyLegs, stopPinsOf } from "../../lib/hierarchy";
 import { dotIconName, photoIconName } from "../../lib/pinArt";
+import { smallImage } from "../../lib/webCopies";
 import { greatCircleCoords } from "./geometry";
 
 // A custom pin that holds blog posts is a story hub: red, larger, and opens
@@ -28,12 +29,15 @@ const itemImage = (p) => (p.type === "video" ? p.thumbUrl : p.thumbUrl || p.url)
  * place's newest post cover, else one of its photos, else a trip cover; a
  * trip stop's post cover. Null when there's none (it stays a dot).
  */
-export function pinImage(d) {
+function pinPicture(d) {
   if (d.kind === "photo") return d.photos.map(itemImage).find(Boolean) ?? null;
   const cover = d.posts?.find((b) => b.coverImage)?.coverImage;
   if (d.kind === "stop") return cover ?? null;
   return cover ?? d.photos?.map(itemImage).find(Boolean) ?? d.trips?.find((t) => t.coverImage)?.coverImage ?? null;
 }
+
+/** pinPicture as the pin loads it: the 480 web copy of an uploaded photo (the pin is 64px). */
+export const pinImage = (d) => smallImage(pinPicture(d));
 
 function dotSize(d) {
   if (d.kind === "photo") return DOT_SIZE.photo;

@@ -1,5 +1,6 @@
 import { toEmbedUrl } from "../../lib/blocks";
 import { isDirectVideo } from "../../lib/media";
+import WebImage from "../WebImage/WebImage";
 import "./MediaView.css";
 
 /**
@@ -10,7 +11,14 @@ export default function MediaView({ item, variant = "thumb", alt = "" }) {
   const isThumb = variant === "thumb";
 
   if (item.type !== "video") {
-    return <img src={isThumb ? item.thumbUrl || item.url : item.url} alt={alt} loading={isThumb ? "lazy" : undefined} />;
+    return (
+      <WebImage
+        src={isThumb ? item.thumbUrl || item.url : item.url}
+        sizes={isThumb ? "(max-width: 640px) 50vw, 240px" : "100vw"}
+        alt={alt}
+        loading={isThumb ? "lazy" : undefined}
+      />
+    );
   }
 
   let media;

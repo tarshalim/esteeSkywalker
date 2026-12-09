@@ -5,6 +5,8 @@ import LoadingSpinner from "../LoadingSpinner/LoadingSpinner";
 import { tripLabel } from "../../lib/hierarchy";
 import { openMediaLabel } from "../../lib/media";
 import { photoArea } from "../../lib/photoPlace";
+import { webCopiesOf } from "../../lib/webCopies";
+import WebImage from "../WebImage/WebImage";
 import { gridImage, groupByMonth, tripIdOf, tripsWithPhotos } from "./photoTiles";
 import "./PhotoGrid.css";
 
@@ -15,9 +17,22 @@ const TILE_SIZES = "(max-width: 767px) 34vw, 200px";
 
 function Tile({ item, onOpen }) {
   const { src, srcSet } = gridImage(item);
+  // An uploaded photo's web copies follow from its address (lib/webCopies);
+  // WebImage falls back to the photo itself if they aren't there yet.
+  const copies = item.type !== "video" && !item.webCopies && webCopiesOf(item.url);
   return (
     <button type="button" className="photo-grid-tile" onClick={() => onOpen(item)} aria-label={openMediaLabel(item)}>
-      {src ? (
+      {copies ? (
+        <WebImage
+          src={item.url}
+          sizes={TILE_SIZES}
+          width={TILE_PX}
+          height={TILE_PX}
+          alt={photoArea(item)}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : src ? (
         <img
           src={src}
           srcSet={srcSet}

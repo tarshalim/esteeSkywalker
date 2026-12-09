@@ -4,6 +4,7 @@ import { hasText, mediaSlot } from "../../../lib/canvasElements";
 import { collectMedia } from "../../../lib/media";
 import { getPhotos } from "../../../lib/photoStore";
 import { errorMessage } from "../../../lib/errors";
+import WebImage from "../../WebImage/WebImage";
 
 const GALLERY_LIMIT = 60;
 // Anything from the gallery can go on a piece: what its slot can't take is laid on top instead.
@@ -60,7 +61,7 @@ function GalleryGrid({ accepts, onPick }) {
           aria-label={item.caption || (item.type === "video" ? "Gallery clip" : "Gallery photo")}
         >
           {item.thumbUrl ? (
-            <img src={item.thumbUrl} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+            <WebImage src={item.thumbUrl} sizes="96px" loading="lazy" draggable={false} className="h-full w-full object-cover" />
           ) : (
             <video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
           )}
