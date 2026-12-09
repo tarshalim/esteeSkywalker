@@ -247,10 +247,12 @@
   right: 0;
   z-index: var(--z-hud);
   margin: 0;
-  padding: 4px;
+  padding: var(--menu-pad);
   list-style: none;
-  border-radius: var(--radius-field);
-  background: var(--bg-panel-strong);
+  border-radius: var(--menu-radius);
+  border: 1px solid var(--menu-border);
+  background: var(--menu-bg);
+  box-shadow: var(--menu-shadow);
 }
 .editor-location-results button {
   display: flex;
@@ -259,14 +261,14 @@
   width: 100%;
   padding: 8px 10px;
   border: none;
-  border-radius: calc(var(--radius-field) - 4px);
+  border-radius: var(--menu-item-radius);
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 .editor-location-results button:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--menu-hover);
 }
 .editor-location-results svg {
   flex-shrink: 0;

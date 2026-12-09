@@ -5,6 +5,7 @@ import { blankStop, stopHasCoords } from "../../lib/hierarchy";
 import { useCountriesGeoJson } from "../../hooks/useCountriesGeoJson";
 import { CONTINENTS, COUNTRY_TO_CONTINENT, SMALL_COUNTRY_CENTERS, countryCodeToFlagEmoji } from "../../lib/countries";
 import { continentForCountryCode, countryList, findCountryForPoint, formatCoords } from "../../lib/geo";
+import { MENU_PANEL, MENU_PANEL_STYLE } from "../Nav/menus";
 import Select from "../Select/Select";
 import { ADD_ROW_BUTTON, FIELD_INPUT, FIELD_LABEL, addRowButtonStyle, fieldInputStyle, fieldLabelStyle as labelStyle } from "./fieldStyles";
 
@@ -91,15 +92,15 @@ function StopPlaceInput({ value, onChange, onPick, label, autoFocus = false }) {
         <ul
           id={listId}
           role="listbox"
-          className="glass-panel absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-(--radius-field) p-1 shadow-lg"
-          style={{ background: "var(--bg-panel-strong)" }}
+          className={`absolute inset-x-0 top-full z-10 mt-1 overflow-hidden ${MENU_PANEL}`}
+          style={MENU_PANEL_STYLE}
         >
           {suggestions.map((place) => (
             <li key={`${place.lat}:${place.lng}`} role="option" aria-selected="false">
               {/* mousedown, not click: the input's blur would unmount the list first. */}
               <button
                 type="button"
-                className="flex w-full items-start gap-2 rounded-[calc(var(--radius-field)-0.25rem)] px-2 py-1.5 text-left text-sm hover:bg-black/5"
+                className="flex w-full items-start gap-2 rounded-(--menu-item-radius) px-2 py-1.5 text-left text-sm hover:bg-(--menu-hover)"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setIsFocused(false);

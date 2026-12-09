@@ -130,8 +130,8 @@ function SearchResults({ id, results, pending, highlight, onHighlight, onSelect,
               aria-selected={active}
               onMouseEnter={() => onHighlight(i)}
               onClick={() => onSelect(r)}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors"
-              style={{ background: active ? "color-mix(in srgb, var(--blue) 12%, transparent)" : undefined }}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-(--menu-item-radius) px-3 py-2 transition-colors"
+              style={{ background: active ? "var(--menu-selected)" : undefined }}
             >
               <span
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"

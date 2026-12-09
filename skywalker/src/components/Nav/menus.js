@@ -6,12 +6,12 @@ import { useAuth } from "../../lib/auth";
 // menus, the tab bar's Create menu and the You page.
 
 export const MENU_ROW =
-  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-[color-mix(in_srgb,var(--blue)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--blue)] disabled:cursor-wait disabled:opacity-60";
+  "flex min-h-11 w-full items-center gap-3 rounded-(--menu-item-radius) px-3 text-left text-sm font-medium transition-colors hover:bg-(--menu-hover) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--blue)] disabled:cursor-wait disabled:opacity-60";
 export const DANGER_ROW_STYLE = { color: "#dc2626" };
 
-/** A solid menu panel (no glass): the theme's raised surface. */
-export const MENU_PANEL = "rounded-2xl border p-1.5 shadow-xl";
-export const MENU_PANEL_STYLE = { borderColor: "var(--border-strong)", background: "var(--bg-elevated)" };
+/** A solid menu panel (no glass), from the --menu-* tokens in index.css. */
+export const MENU_PANEL = "rounded-(--menu-radius) border p-(--menu-pad)";
+export const MENU_PANEL_STYLE = { borderColor: "var(--menu-border)", background: "var(--menu-bg)", boxShadow: "var(--menu-shadow)" };
 
 /**
  * Closes a dropdown on an outside press, on Escape (returning focus to the

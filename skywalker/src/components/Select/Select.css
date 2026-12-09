@@ -95,4 +95,83 @@
     font-size: 0.875rem;
   }
 }
+
+/* The open list. Where the browser lets us draw it (Chromium's customizable
+   select), it is the shared menu panel from the --menu-* tokens instead of
+   the OS's square popup, so a rounded field or pill opens a rounded menu.
+   Elsewhere the OS list is kept; the trigger looks the same either way. */
+@supports (appearance: base-select) {
+  .ui-select-native,
+  .ui-select-native::picker(select) {
+    appearance: base-select;
+  }
+  .ui-select-native {
+    display: flex;
+    align-items: center;
+  }
+  /* The wrapper draws its own chevron. */
+  .ui-select-native::picker-icon {
+    display: none;
+  }
+  .ui-select-native::picker(select) {
+    margin-block: 6px;
+    padding: var(--menu-pad);
+    border: 1px solid var(--menu-border);
+    border-radius: var(--menu-radius);
+    background: var(--menu-bg);
+    box-shadow: var(--menu-shadow);
+    /* Not the active pill's white text or the pill's small bold type. */
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 500;
+    max-height: min(20rem, 50vh);
+  }
+  .ui-select-native option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--menu-item-radius);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .ui-select-native option:hover,
+  .ui-select-native option:focus-visible {
+    outline: none;
+    background: var(--menu-hover);
+  }
+  .ui-select-native option:checked {
+    background: var(--menu-selected);
+    font-weight: 600;
+  }
+  .ui-select-native option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--blue);
+  }
+  .ui-select-native option:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .ui-select-native optgroup {
+    padding-top: 0.25rem;
+    font-weight: 600;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .ui-select-native optgroup legend {
+    padding: 0.25rem 0.75rem;
+  }
+  .ui-select-native optgroup option {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
 }

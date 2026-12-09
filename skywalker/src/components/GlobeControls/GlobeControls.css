@@ -67,14 +67,15 @@
   right: 0;
   min-width: 210px;
   margin: 0;
-  padding: 6px;
+  padding: var(--menu-pad);
   list-style: none;
-  border-radius: 16px;
+  /* Shared menu geometry; glass colours like the map buttons it opens from. */
+  border-radius: var(--menu-radius);
   border: 1px solid rgba(255, 255, 255, 0.6);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+  box-shadow: var(--menu-shadow);
   transform-origin: top right;
 }
 :root.dark .globe-menu-list {
@@ -89,7 +90,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--menu-item-radius);
   background: none;
   color: var(--text);
   font-size: 0.9rem;
@@ -99,7 +100,7 @@
 .globe-menu-item:hover,
 .globe-menu-item:focus-visible {
   outline: none;
-  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  background: var(--menu-hover);
 }
 .globe-menu-label {
   flex: 1;

@@ -60,12 +60,14 @@
   left: 0;
   right: 0;
   margin: 0;
-  padding: 4px;
+  padding: var(--menu-pad);
   list-style: none;
   /* Under a pill a pill-round list would pinch its rows, so it takes the
-     card radius (as the nav search does) with rows nested 4px inside. */
-  border-radius: var(--radius-card);
-  background: var(--bg-panel-strong);
+     shared menu radius (as the nav search does) with rows nested inside. */
+  border-radius: var(--menu-radius);
+  border: 1px solid var(--menu-border);
+  background: var(--menu-bg);
+  box-shadow: var(--menu-shadow);
   max-height: 280px;
   overflow-y: auto;
 }
@@ -75,7 +77,7 @@
   width: 100%;
   padding: 8px 10px;
   border: none;
-  border-radius: calc(var(--radius-card) - 4px);
+  border-radius: var(--menu-item-radius);
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -83,7 +85,7 @@
   cursor: pointer;
 }
 .globe-place-search-results button.is-active {
-  background: color-mix(in srgb, var(--pin-red) 12%, transparent);
+  background: var(--menu-selected);
 }
 .globe-place-search-results small {
   color: var(--text-muted);
