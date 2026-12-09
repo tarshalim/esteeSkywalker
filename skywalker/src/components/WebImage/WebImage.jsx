@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { hasWebCopies, responsiveImage, webCopiesEnabled } from "../../lib/webCopies";
+import { hasWebCopies, responsiveImage, webCopiesEnabled, webCopyUrl } from "../../lib/webCopies";
 
 // sizes="measure": the image's width isn't known ahead (a photo placed
 // anywhere on a scaled scrapbook page), so it's measured first, then the
@@ -17,10 +17,13 @@ const MEASURE = "measure";
  * whose copies don't follow from the address (the photo map's); `src` is
  * then the 1600px image.
  *
+ * `only` (480 or 960) always loads that one copy, whatever the screen: for
+ * small thumbnails where the next size up would be wasted.
+ *
  * If a copy is missing (a photo the W3 script hasn't reached yet), it falls
  * back to the saved address, which always works.
  */
-const WebImage = forwardRef(function WebImage({ src, sizes, copies = null, alt = "", onError, ...rest }, forwardedRef) {
+const WebImage = forwardRef(function WebImage({ src, sizes, copies = null, only = null, alt = "", onError, ...rest }, forwardedRef) {
   // Remembered per address, so a new src gets its copies tried again.
   const [failedSrc, setFailedSrc] = useState(null);
   const measuring = sizes === MEASURE && webCopiesEnabled() && hasWebCopies(src);
@@ -47,11 +50,13 @@ const WebImage = forwardRef(function WebImage({ src, sizes, copies = null, alt =
   const image =
     failedSrc === src
       ? { src }
-      : waiting
-        ? { src: null }
-        : given
-          ? { src: copies.w960, srcSet: `${copies.w480} 480w, ${copies.w960} 960w, ${src} 1600w`, sizes }
-          : responsiveImage(src, measuring ? measured : sizes);
+      : only
+        ? { src: copies?.[`w${only}`] ?? (webCopiesEnabled() ? webCopyUrl(src, only) : src) }
+        : waiting
+          ? { src: null }
+          : given
+            ? { src: copies.w960, srcSet: `${copies.w480} 480w, ${copies.w960} 960w, ${src} 1600w`, sizes }
+            : responsiveImage(src, measuring ? measured : sizes);
   return (
     <img
       ref={ref}
@@ -61,7 +66,8 @@ const WebImage = forwardRef(function WebImage({ src, sizes, copies = null, alt =
       srcSet={image.srcSet}
       sizes={image.sizes}
       onError={(e) => {
-        if (image.srcSet && failedSrc !== src) setFailedSrc(src);
+        // A copy failed (not the saved address itself): use the saved address.
+        if (image.src !== src && failedSrc !== src) setFailedSrc(src);
         else onError?.(e);
       }}
     />

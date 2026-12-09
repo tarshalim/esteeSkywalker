@@ -7,6 +7,7 @@ import { realCover } from "../../lib/media";
 import { useAsync } from "../../hooks/useAsync";
 import { useNearScreen } from "../../hooks/useNearScreen";
 import BlogCard from "../BlogCard/BlogCard";
+import WebImage from "../WebImage/WebImage";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
 import "./MoreStories.css";
 
@@ -21,7 +22,7 @@ function NeighbourLink({ story, direction }) {
     <Link to={`/blogs/${story.id}`} rel={direction} className={`more-stories-neighbour more-stories-neighbour--${direction}`}>
       <span className="more-stories-thumb" aria-hidden="true">
         {cover ? (
-          <img src={cover} alt="" width="96" height="72" loading="lazy" decoding="async" />
+          <WebImage src={cover} only={480} width="96" height="72" loading="lazy" decoding="async" />
         ) : (
           <CoverPlaceholder variant="blog" seed={story.id} compact />
         )}
@@ -90,7 +91,7 @@ export default function MoreStories({ blog, trip = null }) {
               </div>
               <div className="more-stories-row">
                 {more.map((story) => (
-                  <BlogCard key={story.id} blog={story} />
+                  <BlogCard key={story.id} blog={story} small />
                 ))}
               </div>
               <Link to="/blogs" className="more-stories-all">

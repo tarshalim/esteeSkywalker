@@ -29,3 +29,18 @@ describe("WebImage with given copies (photo map)", () => {
     expect(html).toContain('srcSet="/photo-map/img/a.w480.webp 480w, /photo-map/img/a.w960.webp 960w, /photo-map/img/a.webp 1600w"');
   });
 });
+
+describe("WebImage only={480}", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("loads just the 480 copy with copies on, and the saved address with them off", () => {
+    expect(renderToStaticMarkup(<WebImage src={photo} only={480} />)).toContain(`<img alt="" src="${photo}"/>`);
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(renderToStaticMarkup(<WebImage src={photo} only={480} />)).toContain(`<img alt="" src="${photo}.w480"/>`);
+  });
+
+  it("leaves a pasted link alone", () => {
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(renderToStaticMarkup(<WebImage src="https://example.com/a.jpg" only={480} />)).toContain('<img alt="" src="https://example.com/a.jpg"/>');
+  });
+});
