@@ -2,6 +2,8 @@ import { BLOCK_KIND } from "./blocks";
 import { canvasToBlocks } from "./canvasConvert";
 import { ELEMENT_KIND } from "./canvasElements";
 import { realCover, videoPoster } from "./media";
+import { isStory } from "./story/storyFormat";
+import { storyToBlocks } from "./story/storyMedia";
 
 // What a small card can show of a post without opening it: a few words of its
 // story and one thumbnail.
@@ -42,6 +44,8 @@ export function truncateText(text, max = MAX_SNIPPET) {
 
 /** The post's content in reading order, minus decorations' lettering ("Par avion" stamps, wax seals). */
 function contentBlocks(blog) {
+  // A story-format post: its story (whose decorations add no text), not the classic canvas kept as its backup.
+  if (isStory(blog.story)) return storyToBlocks(blog.story);
   const elements = blog.canvas?.elements ?? [];
   if (elements.length === 0) return blog.blocks ?? [];
   return canvasToBlocks({ elements: elements.filter((el) => el.kind !== ELEMENT_KIND.DECOR) });

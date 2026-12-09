@@ -348,6 +348,20 @@ export default function Settings() {
           )}
         </header>
 
+        <Link
+          to="/settings/story-conversion"
+          className={`${CARD} flex items-center justify-between gap-3 transition-opacity hover:opacity-90`}
+          style={CARD_STYLE}
+        >
+          <span>
+            <span className="block font-semibold">Story conversion report</span>
+            <span className="block text-sm" style={{ color: "var(--text-muted)" }}>
+              Dry run: how every story and template would look in the new format. Nothing is saved.
+            </span>
+          </span>
+          <ChevronDown size={18} className="-rotate-90" aria-hidden="true" />
+        </Link>
+
         {refreshError && (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
             Couldn&apos;t refresh: {refreshError}

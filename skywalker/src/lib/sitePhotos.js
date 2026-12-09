@@ -8,33 +8,18 @@
 // The same file used twice (a cover that's also in the canvas, a gallery
 // upload that's also in a post) counts once; a gallery upload wins.
 
-import { BLOCK_KIND } from "./blocks";
-import { ELEMENT_KIND } from "./canvasElements";
 import { hasCoords, roundPublicCoord } from "./geo";
-import { mediaSourceOf, mediaTypeOf, readMediaMeta } from "./mediaMeta";
 import { photoArea, publicPhoto } from "./photoPlace";
+import { postPhotoSources } from "./story/storyMedia";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 // Only real uploads: remote files, or data/blob URLs in the local mock mode.
 // The app's own artwork (paths like /scrapbook/…) is never a photo.
 const PHOTO_URL = /^(https?:|data:image\/|blob:)/i;
 
-/** Every photo URL in a post, with its canvas metadata when it has some. */
+/** Every photo URL in a post (story or classic canvas), with its metadata when it has some. */
 function postPhotos(post) {
-  const found = [];
-  const add = (src, meta = null) => {
-    if (typeof src === "string" && PHOTO_URL.test(src)) found.push({ src, meta });
-  };
-  add(post.coverImage);
-  for (const block of post.blocks ?? []) if (block?.kind === BLOCK_KIND.IMAGE) add(block.src);
-  for (const el of post.canvas?.elements ?? []) {
-    if (el?.kind === ELEMENT_KIND.COLLAGE) {
-      for (const item of el.collage?.items ?? []) add(item?.src);
-    } else if (mediaTypeOf(el) === "image") {
-      add(mediaSourceOf(el), readMediaMeta(el));
-    }
-  }
-  return found;
+  return postPhotoSources(post).filter(({ src }) => typeof src === "string" && PHOTO_URL.test(src));
 }
 
 const dayOf = (value) => (typeof value === "string" && DATE_RE.test(value) ? value.slice(0, 10) : null);

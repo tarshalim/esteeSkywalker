@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { getBlogById } from "../../lib/blogStore";
 import { getTripById } from "../../lib/tripStore";
 import BlogReader from "../../components/BlogReader/BlogReader";
@@ -25,9 +26,9 @@ export default function BlogDetail() {
   if (error || !blog) {
     return (
       <div className="blog-detail-status">
-        <p>{error ? "We couldn’t load that blog post." : "We couldn’t find that blog post."}</p>
+        <p>{error ? "We couldn’t load that story." : "We couldn’t find that story."}</p>
         <Link to="/blogs" className="blog-detail-back-link">
-          ← Back to the journey
+          ← Back to all stories
         </Link>
       </div>
     );
@@ -38,15 +39,18 @@ export default function BlogDetail() {
       blog={blog}
       trip={trip}
       toolbar={
-        <div className="blog-detail-toolbar">
-          <button className="blog-detail-back" onClick={() => navigate("/blogs")}>
-            ← Back to journey
+        <div className="story-page-toolbar">
+          <button type="button" className="story-page-back" onClick={() => navigate("/blogs")} aria-label="Back to all stories">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back
           </button>
+          {/* Visibility (its status) and editing are the owner's; readers never see them. */}
           {canEdit && (
-            <div className="blog-detail-actions">
+            <div className="story-page-owner">
               <VisibilityToggle blog={blog} onChange={setBlog} />
-              <Link to={`/blogs/edit/${blog.id}`} className="blog-detail-edit">
-                Edit post
+              <Link to={`/blogs/edit/${blog.id}`} className="story-page-edit">
+                <Pencil size={15} aria-hidden="true" />
+                Edit story
               </Link>
             </div>
           )}

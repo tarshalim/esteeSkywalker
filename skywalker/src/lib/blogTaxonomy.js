@@ -1,6 +1,7 @@
 import { realCover } from "./media";
 import { dateFilterLabel, matchesDateFilter } from "./dateFilters";
 import { companionsForPost } from "./hierarchy";
+import { isStory } from "./story/storyFormat";
 
 // Travel-story categories. Stored on the blog object itself (the `blogs.data`
 // jsonb column), so adding one here needs no migration.
@@ -133,7 +134,9 @@ export function filterHeading(f, countryName, tripTitle = "") {
 
 /** What a draft still needs before it reads as a finished story. */
 export function draftChecklist(blog) {
-  const hasStory = (blog.canvas?.elements?.length ?? 0) > 0 || (blog.blocks?.length ?? 0) > 0;
+  const hasStory = isStory(blog.story)
+    ? blog.story.doc.content.length > 0
+    : (blog.canvas?.elements?.length ?? 0) > 0 || (blog.blocks?.length ?? 0) > 0;
   return [
     { label: "Title", done: Boolean(blog.title?.trim()) && blog.title !== "Untitled Blog Post" },
     { label: "Cover image", done: Boolean(realCover(blog.coverImage)) },
