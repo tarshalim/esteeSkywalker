@@ -15,7 +15,7 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 
 /** @returns {TripDraft} */
 export function emptyTripDraft(startDate = todayISO(), endDate = startDate) {
-  return { title: "", coverImage: "", startDate, endDate, note: "", companions: [], stops: [] };
+  return { title: "", coverImage: "", startDate, endDate, note: "", showPhotoDetails: true, companions: [], stops: [] };
 }
 
 /** @returns {TripDraft} */
@@ -26,6 +26,7 @@ export function draftFromTrip(trip) {
     startDate: trip.startDate,
     endDate: trip.endDate,
     note: trip.note ?? "",
+    showPhotoDetails: trip.showPhotoDetails !== false,
     companions: (trip.companions ?? []).map((c) => ({ ...c, names: [...c.names] })),
     stops: sortStops(trip.stops ?? []).map((s) => ({ ...s })),
   };

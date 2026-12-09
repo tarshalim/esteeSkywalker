@@ -136,6 +136,8 @@ export async function saveTrip(input) {
     startDate: input.startDate,
     endDate: input.endDate || input.startDate,
     note: input.note ?? "",
+    // Photo details (camera, time) after the trip ends; the database reads it (photo_details).
+    showPhotoDetails: input.showPhotoDetails !== false,
     companions: normalizeCompanions(input.companions),
     stops: normalizeStops(input.stops),
     createdAt: input.createdAt ?? now,

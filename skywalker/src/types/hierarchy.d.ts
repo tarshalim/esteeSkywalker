@@ -92,6 +92,8 @@ export interface Trip {
   startDate: ISODate;
   endDate: ISODate;
   note?: string;
+  /** Camera and time on its photos for everyone once it has ended (default true; enforced by photo_details). Kept in `data`. */
+  showPhotoDetails?: boolean;
   companions: TripCompanionInterval[];
   stops: TripStop[];
   createdAt: ISODateTime;
@@ -222,6 +224,7 @@ export interface TripDraft {
   startDate: ISODate;
   endDate: ISODate;
   note: string;
+  showPhotoDetails: boolean;
   companions: TripCompanionInterval[];
   stops: TripStop[];
 }

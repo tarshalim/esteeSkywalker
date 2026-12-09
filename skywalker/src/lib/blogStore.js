@@ -7,6 +7,7 @@ import { dateYear } from "./dateFilters";
 import { notifyDataChanged } from "./liveSync";
 import { hasExactCoords, postLocationFields } from "./postLocation";
 import { roundPublicPoint } from "./geo";
+import { fetchPhotoDetails, mergeBlogDetails } from "./photoDetails";
 import { findBuiltInTemplate, normalizeTemplate } from "./templates";
 import { MOCK_KEYS, cascadeBlogDelete, cascadeBlogTrip } from "./mockCascades";
 
@@ -77,11 +78,16 @@ function nextTrackX(all) {
 }
 
 export async function getBlogs() {
+  const [list, details] = await Promise.all([blogs.list(), fetchPhotoDetails()]);
   // Mock mode keeps insertion order, so sort in both.
-  return [...(await blogs.list())].sort((a, b) => trailX(a) - trailX(b));
+  return list.map((blog) => mergeBlogDetails(blog, details)).sort((a, b) => trailX(a) - trailX(b));
 }
 
-export const getBlogById = blogs.get;
+/** A story by id, with the photo details this visitor may see (lib/photoDetails). */
+export async function getBlogById(id) {
+  const [blog, details] = await Promise.all([blogs.get(id), fetchPhotoDetails()]);
+  return blog ? mergeBlogDetails(blog, details) : blog;
+}
 
 // What a story card and the related-stories ranking need, and nothing more:
 // no canvas, blocks or music, and of `location` only the name the cards

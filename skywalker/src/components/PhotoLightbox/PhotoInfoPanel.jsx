@@ -42,6 +42,19 @@ export default function PhotoInfoPanel({ photo, id, onClose }) {
               <dd>{d.date}</dd>
             </div>
           )}
+          {/* Only once the photo's trip has ended (lib/photoDetails). */}
+          {d.time && (
+            <div>
+              <dt>Time</dt>
+              <dd>{d.time}</dd>
+            </div>
+          )}
+          {d.camera && (
+            <div>
+              <dt>Camera</dt>
+              <dd>{d.camera}</dd>
+            </div>
+          )}
           {d.place && (
             <div>
               <dt>Place</dt>

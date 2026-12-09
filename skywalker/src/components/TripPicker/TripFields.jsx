@@ -279,6 +279,21 @@ export default function TripFields({
           seed={home}
         />
       )}
+      {/* The database enforces it (migration 20261209010000_photo_details.sql). */}
+      <label className="flex items-start gap-2 text-xs" style={labelStyle}>
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={draft.showPhotoDetails !== false}
+          onChange={(e) => onChange({ ...draft, showPhotoDetails: e.target.checked })}
+        />
+        <span>
+          <span className="font-semibold">Show photo details after the trip</span>
+          <span className="block font-normal opacity-80">
+            Time taken and camera, for everyone, once the trip has ended. Never while it&rsquo;s still going.
+          </span>
+        </span>
+      </label>
       {error && (
         <p id={errorId} role="alert" className="text-xs font-semibold text-red-600">
           {error}

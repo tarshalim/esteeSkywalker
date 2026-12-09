@@ -1,7 +1,8 @@
 // What the photo viewer's Info panel shows: a title, the post it belongs to,
 // date, place, a small map, source, and caption/tags when there are any.
-// Deliberately no time, camera, lens, file size or faces. Pure formatting,
-// so it's tested without a browser.
+// Time taken and camera only from photo.details, which holds them only once
+// the photo's trip has ended (lib/photoDetails). Never lens, file size or
+// faces. Pure formatting, so it's tested without a browser.
 
 import { formatDate } from "./dateFilters";
 import { roundPublicCoord } from "./geo";
@@ -18,6 +19,8 @@ import { areaLabel, photoArea } from "./photoPlace";
  *   source: string,
  *   caption: string,
  *   tags: string[],
+ *   time: ?string,
+ *   camera: string,
  * }}
  */
 export function photoDetails(photo) {
@@ -38,6 +41,8 @@ export function photoDetails(photo) {
     source: photo.source || "Uploaded to Skywalker",
     caption: typeof photo.caption === "string" ? photo.caption.trim() : "",
     tags: Array.isArray(photo.tags) ? photo.tags.filter(Boolean) : [],
+    time: typeof photo.details?.timeTaken === "string" && photo.details.timeTaken ? photo.details.timeTaken : null,
+    camera: typeof photo.details?.camera === "string" ? photo.details.camera.trim() : "",
   };
 }
 

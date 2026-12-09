@@ -13,6 +13,7 @@ import { ELEMENT_KIND } from "./canvasElements";
 import { hasCoords, roundPublicCoord } from "./geo";
 import { mediaSourceOf, mediaTypeOf, readMediaMeta } from "./mediaMeta";
 import { photoArea, publicPhoto } from "./photoPlace";
+import { detailsShownFor } from "./photoDetails";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 // Only real uploads: remote files, or data/blob URLs in the local mock mode.
@@ -73,7 +74,7 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
 
   const seen = new Set();
   const points = [];
-  const push = ({ id, url, point, day, placeName, source, blogId, caption }) => {
+  const push = ({ id, url, point, day, placeName, source, blogId, caption, details }) => {
     if (!url || seen.has(url) || !hasCoords(point) || !day) return;
     seen.add(url);
     points.push({
@@ -87,6 +88,8 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
       source,
       ...(blogId ? { blogId } : {}),
       ...(caption ? { caption } : {}),
+      // Camera and time, only once the database allows them (lib/photoDetails).
+      ...(details ? { details } : {}),
     });
   };
 
@@ -103,6 +106,7 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
       source: post ? "Blog post" : "Gallery upload",
       blogId: post?.id,
       caption: item.caption,
+      details: detailsShownFor({ galleryItemId: item.id }, item),
     });
   }
 
@@ -116,6 +120,7 @@ export function sitePhotoPoints({ galleryItems = [], blogs = [], pins = [], trip
         placeName: postPlace(post),
         source: "Blog post",
         blogId: post.id,
+        details: detailsShownFor({ blogId: post.id, src: meta?.src }, meta),
       });
     });
   }

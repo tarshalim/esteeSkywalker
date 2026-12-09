@@ -34,11 +34,19 @@ describe("photoDetails", () => {
       source: "Uploaded to Skywalker",
       caption: "Before the rain",
       tags: ["hike", "rain"],
+      time: null,
+      camera: "",
     });
     expect(d.date).toMatch(/2025/);
   });
 
-  it("never carries time, camera, size, file, exact coordinates or free-text place", () => {
+  it("shows time and camera only from details the database allowed (photo.details)", () => {
+    const d = photoDetails({ ...photo, details: { timeTaken: "09:41", camera: " iPhone 16 Pro " } });
+    expect(d.time).toBe("09:41");
+    expect(d.camera).toBe("iPhone 16 Pro");
+  });
+
+  it("never carries time or camera from the photo itself, nor size, file, exact coordinates or free-text place", () => {
     const text = JSON.stringify(photoDetails(photo));
     for (const leak of ["09:41", "iPhone", "4032", "MB", "1.492659", "103.741359", "Danga"]) expect(text).not.toContain(leak);
   });

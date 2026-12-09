@@ -1,3 +1,4 @@
+import { detailsShownFor } from "./photoDetails";
 import { BLOCK_KIND, isEmbedUrl, toEmbedUrl } from "./blocks";
 import { parseSpotifyItem, parseYouTubeId, spotifyEmbedUrl, youTubeEmbedUrl } from "./mediaUrl";
 import { hasTrim, readTrim } from "./mediaTrim";
@@ -113,7 +114,13 @@ function blogMediaBase(blog) {
  * also a post's cover) collapse to the first occurrence — uploads win.
  */
 export function collectMedia(photos, blogs) {
-  const items = photos.map((p) => ({ ...p, type: p.type ?? "image", thumbUrl: p.thumbUrl || p.url }));
+  const items = photos.map((p) => ({
+    ...p,
+    type: p.type ?? "image",
+    thumbUrl: p.thumbUrl || p.url,
+    // Camera and time, when the database allowed them (lib/photoDetails).
+    details: detailsShownFor({ galleryItemId: p.id }, p),
+  }));
 
   for (const blog of blogs) {
     if (blog.status !== "published") continue;

@@ -109,6 +109,8 @@ const toViewerItem = (photo, posts) => ({
   caption: photo.caption ?? "",
   source: photo.source ?? "",
   blogId: postForPhoto(photo, posts),
+  // Camera and time, when the database allowed them (lib/photoDetails).
+  details: photo.details ?? null,
 });
 
 /** "pin=…&trip=…&stop=…" for the editor/gallery deep links that start inside a location (and trip, and stop). */

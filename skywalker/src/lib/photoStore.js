@@ -6,6 +6,7 @@ import { MOCK_KEYS } from "./mockCascades";
 import { roundPublicCoord } from "./geo";
 import { getPins } from "./pinStore";
 import { publicPhoto } from "./photoPlace";
+import { fetchPhotoDetails, mergeGalleryDetails } from "./photoDetails";
 
 // Gallery API (photos and videos): Supabase `gallery_items` table when
 // configured, otherwise a localStorage mock. Every function returns a Promise
@@ -32,9 +33,10 @@ const photos = createCollection({
  * @returns {Promise<GalleryItem[]>}
  */
 export async function getPhotos() {
-  const [items, pins] = await Promise.all([photos.list(), getPins().catch(() => [])]);
+  const [items, pins, details] = await Promise.all([photos.list(), getPins().catch(() => []), fetchPhotoDetails()]);
   const pinsById = new Map(pins.map((p) => [p.id, p]));
-  return items.map((item) => publicPhoto(item, { pinsById }));
+  // With the camera and time this visitor may see (lib/photoDetails).
+  return items.map((item) => publicPhoto(mergeGalleryDetails(item, details), { pinsById }));
 }
 
 /**
