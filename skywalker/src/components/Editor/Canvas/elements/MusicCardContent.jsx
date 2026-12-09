@@ -3,6 +3,7 @@ import { Music2, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward } from "luc
 import { audioEmbedSrc, trimmedAudioEmbed } from "../../../../lib/media";
 import { attachTrim, readTrim } from "../../../../lib/mediaTrim";
 import TrimmedEmbed from "../../TrimmedEmbed";
+import WebImage from "../../../WebImage/WebImage";
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -92,7 +93,7 @@ export default function MusicCardContent({ element, editable, onRequestSource, o
         title={editable ? "Change cover art" : undefined}
       >
         {element.coverSrc ? (
-          <img src={element.coverSrc} alt="" draggable={false} className="w-full h-full object-cover" />
+          <WebImage src={element.coverSrc} sizes="measure" draggable={false} className="w-full h-full object-cover" />
         ) : (
           <Music2 className="m-auto h-1/3 w-1/3 text-white/70" />
         )}

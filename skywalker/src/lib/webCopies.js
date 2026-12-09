@@ -98,6 +98,17 @@ export function responsiveImage(url, sizes = "100vw") {
   };
 }
 
+/**
+ * The one copy that covers `cssPx` CSS pixels on this screen (the smallest
+ * at least that many device pixels wide, else the 1600), for places that
+ * can't take a srcset: CSS backgrounds, preloads.
+ */
+export function fittingCopyUrl(url, cssPx, dpr = globalThis.devicePixelRatio || 1) {
+  if (!webCopiesEnabled() || !hasWebCopies(url)) return url;
+  const need = cssPx * dpr;
+  return webCopyUrl(url, WEB_WIDTHS.find((w) => w >= need) ?? FULL_WIDTH);
+}
+
 /** A single small copy (480) for places that can't take a srcset: map markers, tiny thumbnails. */
 export function smallImage(url) {
   return webCopiesEnabled() && hasWebCopies(url) ? webCopyUrl(url, 480) : url;

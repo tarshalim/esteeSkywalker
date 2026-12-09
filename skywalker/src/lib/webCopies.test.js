@@ -4,6 +4,7 @@ import {
   copyPath,
   copyPaths,
   copySizes,
+  fittingCopyUrl,
   hasWebCopies,
   newPhotoPath,
   responsiveImage,
@@ -115,5 +116,22 @@ describe("showing photos", () => {
     expect(hasWebCopies(url)).toBe(false);
     expect(responsiveImage(url)).toEqual({ src: url });
     expect(smallImage(url)).toBe(url);
+  });
+});
+
+describe("fittingCopyUrl", () => {
+  const photo = "https://x.supabase.co/storage/v1/object/public/media/2026-10-28/abc.jpg";
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("picks the smallest copy with enough device pixels", () => {
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(fittingCopyUrl(photo, 300, 1)).toBe(`${photo}.w480`);
+    expect(fittingCopyUrl(photo, 390, 2)).toBe(`${photo}.w960`);
+    expect(fittingCopyUrl(photo, 390, 3)).toBe(photo);
+    expect(fittingCopyUrl(photo, 2560, 2)).toBe(photo);
+  });
+
+  it("is the saved address while copies are off", () => {
+    expect(fittingCopyUrl(photo, 300, 1)).toBe(photo);
   });
 });

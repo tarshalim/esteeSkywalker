@@ -7,6 +7,7 @@ import BlockView from "../Editor/BlockView";
 import CanvasReadOnlyView from "../Editor/Canvas/CanvasReadOnlyView";
 import BackgroundAudioPlayer from "../BackgroundAudioPlayer/BackgroundAudioPlayer";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
+import { useWebCopyBackground } from "../WebImage/useWebCopyBackground";
 import { realCover } from "../../lib/media";
 import { importCanvasLayout } from "../../lib/canvasLayout";
 import { countryCodeToFlagEmoji } from "../../lib/countries";
@@ -44,6 +45,8 @@ export default function BlogReader({ blog, trip = null, toolbar = null, footer =
   const music = getBlogMusic(blog);
   const linkLocation = hasCoords(blog.location) && !preview;
   const cover = realCover(blog.coverImage);
+  // The hero spans the window: the web copy that fits it, else the saved cover.
+  const heroImage = useWebCopyBackground(cover, window.innerWidth);
   const { user } = useAuth();
   const published = isPublished(blog);
   // Comments are for published posts; the editor preview may not even be saved.
@@ -56,7 +59,7 @@ export default function BlogReader({ blog, trip = null, toolbar = null, footer =
 
   return (
     <div className="blog-detail-page">
-      <div className="blog-detail-hero" style={cover ? { backgroundImage: `url(${cover})` } : undefined}>
+      <div className="blog-detail-hero" style={cover ? { backgroundImage: `url(${heroImage})` } : undefined}>
         {!cover && <CoverPlaceholder variant="blog" seed={blog.id} />}
         <div className="blog-detail-hero-scrim" />
         <motion.div
