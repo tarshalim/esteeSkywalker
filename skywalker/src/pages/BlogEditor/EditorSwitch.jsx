@@ -1,13 +1,17 @@
 import { lazy } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import BlogEditor from "./BlogEditor";
+import { chooseEditor } from "../../lib/story/editorChoice";
+import { useTour } from "../../lib/tour";
 
-// The story editor (new layout) loads only when it's asked for, so the classic
+// The story editor (new layout) loads only when it's used, so the classic
 // editor's page doesn't download it.
 const StoryEditor = lazy(() => import("../StoryEditor/StoryEditor"));
 
-/** ?editor=new opens the story editor; otherwise the classic editor. */
+/** A new story opens the story editor; see chooseEditor for when the classic one stays. */
 export default function EditorSwitch() {
+  const { id } = useParams();
   const [params] = useSearchParams();
-  return params.get("editor") === "new" ? <StoryEditor /> : <BlogEditor />;
+  const { isActive } = useTour();
+  return chooseEditor({ isNew: !id, params, tourActive: isActive }) === "new" ? <StoryEditor /> : <BlogEditor />;
 }
