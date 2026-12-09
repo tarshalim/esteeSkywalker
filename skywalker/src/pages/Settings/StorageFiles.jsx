@@ -1,7 +1,16 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, FileQuestion, Film, Image as ImageIcon, Music, PenTool, Trash2 } from "lucide-react";
-import { KIND_NAME, REF_LABEL, formatBytes, publicFileUrl, summarizeFiles } from "../../lib/storageUsage";
+import { ExternalLink, FileQuestion, Film, Image as ImageIcon, Lock, Music, PenTool, Trash2 } from "lucide-react";
+import {
+  KIND_NAME,
+  REF_LABEL,
+  formatBytes,
+  isUnused,
+  originalFileUrl,
+  previewPart,
+  publicFileUrl,
+  summarizeFiles,
+} from "../../lib/storageUsage";
 import { PHOTOS_PATH } from "../../components/Nav/navItems";
 
 const KIND_META = {
@@ -60,7 +69,8 @@ export function KindSummary({ files, selected, onSelect }) {
 }
 
 function Thumb({ file }) {
-  const url = publicFileUrl(file);
+  // A grouped photo previews from its 480 copy, not the 1600 one.
+  const url = publicFileUrl(previewPart(file));
   const Icon = KIND_META[file.kind].icon;
   const box = "h-11 w-11 shrink-0 overflow-hidden rounded-lg";
   if ((file.kind === "photo" || file.kind === "drawing") && url) {
@@ -76,9 +86,31 @@ function Thumb({ file }) {
   );
 }
 
+/** "480px and 960px copies and the private original" for a grouped photo's row. */
+function partsText(parts) {
+  const copies = parts.filter((p) => p.label !== "original").map((p) => p.label.replace(" copy", ""));
+  const hasOriginal = parts.some((p) => p.label === "original");
+  const copyText = copies.length ? `${copies.join(" and ")} ${copies.length === 1 ? "copy" : "copies"}` : "";
+  return [copyText, hasOriginal ? "the private original" : ""].filter(Boolean).join(" and ");
+}
+
+/** Opens a private original through a one-minute signed link (a tab opened first, so it isn't blocked). */
+async function openOriginal(name) {
+  const tab = window.open("", "_blank", "noopener");
+  try {
+    const url = await originalFileUrl(name);
+    if (tab) tab.location.href = url;
+    else window.open(url, "_blank", "noopener");
+  } catch (err) {
+    tab?.close();
+    alert(`Couldn't open the original: ${err?.message ?? err}`);
+  }
+}
+
 /** One uploaded file: preview, size, where it's used (each an edit link), open and delete. */
 function FileRow({ file, onDelete, busy, hideRef }) {
   const refs = file.refs.filter((r) => !(hideRef && r.kind === hideRef.kind && r.id === hideRef.id));
+  const original = file.privateOriginal ? file : file.parts?.find((p) => p.label === "original");
   return (
     <li className="flex items-center gap-3 py-2">
       <Thumb file={file} />
@@ -89,8 +121,17 @@ function FileRow({ file, onDelete, busy, hideRef }) {
             {KIND_META[file.kind].one} · {file.name.split("/").pop()}
           </span>
         </p>
+        {file.parts?.length > 0 && (
+          <p className="truncate text-xs" style={{ color: "var(--text-muted)" }}>
+            With its {partsText(file.parts)}
+          </p>
+        )}
         <p className="truncate text-xs" style={{ color: "var(--text-muted)" }}>
-          {file.refs.length === 0 ? (
+          {file.privateOriginal ? (
+            <span className="font-semibold" style={{ color: "#d97706" }}>
+              Private original of a photo that&rsquo;s no longer stored
+            </span>
+          ) : file.refs.length === 0 ? (
             <span className="font-semibold" style={{ color: "#d97706" }}>Not used anywhere</span>
           ) : refs.length === 0 ? (
             "Only used here"
@@ -109,16 +150,30 @@ function FileRow({ file, onDelete, busy, hideRef }) {
           )}
         </p>
       </div>
-      <a
-        href={publicFileUrl(file)}
-        target="_blank"
-        rel="noreferrer"
-        className={BTN}
-        style={{ background: "var(--bg-panel)", color: "var(--text)" }}
-        aria-label="Open file in a new tab"
-      >
-        <ExternalLink size={13} aria-hidden="true" />
-      </a>
+      {original && (
+        <button
+          type="button"
+          onClick={() => openOriginal(original.name)}
+          className={BTN}
+          style={{ background: "var(--bg-panel)", color: "var(--text)" }}
+          title="Only you can open it: the link works for a minute"
+        >
+          <Lock size={13} aria-hidden="true" />
+          Original
+        </button>
+      )}
+      {!file.privateOriginal && (
+        <a
+          href={publicFileUrl(file)}
+          target="_blank"
+          rel="noreferrer"
+          className={BTN}
+          style={{ background: "var(--bg-panel)", color: "var(--text)" }}
+          aria-label="Open file in a new tab"
+        >
+          <ExternalLink size={13} aria-hidden="true" />
+        </a>
+      )}
       <button
         type="button"
         onClick={() => onDelete([file])}
@@ -162,11 +217,11 @@ export function AllFiles({ files, onDelete, busy }) {
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [shown, setShown] = useState(SHOWN_STEP);
 
-  const unused = useMemo(() => files.filter((f) => f.refs.length === 0), [files]);
+  const unused = useMemo(() => files.filter(isUnused), [files]);
   const unusedBytes = unused.reduce((s, f) => s + f.bytes, 0);
   const largestVideo = files.find((f) => f.kind === "video");
 
-  const visible = files.filter((f) => (kind === "all" || f.kind === kind) && (!unusedOnly || f.refs.length === 0));
+  const visible = files.filter((f) => (kind === "all" || f.kind === kind) && (!unusedOnly || isUnused(f)));
 
   return (
     <section className="rounded-2xl border-2 p-5" style={{ borderColor: "var(--border)", background: "var(--bg-elevated)" }}>
