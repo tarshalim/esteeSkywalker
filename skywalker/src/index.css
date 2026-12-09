@@ -99,6 +99,18 @@
   --radius-card: 1rem;
   --radius-pill: 999px;
 
+  /* Every dropdown's open panel and its rows (nav menus, the globe "…"
+     menu, <Select> pickers, search and place suggestions). Rows sit
+     --menu-pad inside the panel, so their radius is the panel's minus it. */
+  --menu-radius: var(--radius-card);
+  --menu-pad: 0.375rem;
+  --menu-item-radius: calc(var(--menu-radius) - var(--menu-pad));
+  --menu-border: var(--border-strong);
+  --menu-bg: var(--bg-elevated);
+  --menu-shadow: 0 12px 32px var(--shadow-color);
+  --menu-hover: color-mix(in srgb, var(--blue) 10%, transparent);
+  --menu-selected: color-mix(in srgb, var(--blue) 14%, transparent);
+
   color-scheme: light;
   font-family: "Inter", system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
