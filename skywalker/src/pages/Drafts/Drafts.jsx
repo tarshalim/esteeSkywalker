@@ -8,6 +8,7 @@ import { realCover } from "../../lib/media";
 import { useAsync } from "../../hooks/useAsync";
 import { errorMessage } from "../../lib/errors";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
+import WebImage from "../../components/WebImage/WebImage";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -47,7 +48,7 @@ function DraftCard({ draft, onDelete, deleting }) {
       style={{ borderColor: "var(--border)", background: "var(--bg-elevated)" }}
     >
       {hasCover ? (
-        <img src={draft.coverImage} alt="" className="h-36 w-full shrink-0 object-cover sm:h-auto sm:w-44" loading="lazy" />
+        <WebImage src={draft.coverImage} sizes="(max-width: 640px) 100vw, 176px" className="h-36 w-full shrink-0 object-cover sm:h-auto sm:w-44" loading="lazy" />
       ) : (
         <div
           className="flex h-36 w-full shrink-0 items-center justify-center sm:h-auto sm:w-44"

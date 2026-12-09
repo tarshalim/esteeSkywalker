@@ -8,6 +8,7 @@ import { countryNameOf } from "../../lib/flags";
 import { formatBlogDate } from "../../lib/dateFilters";
 import { realCover } from "../../lib/media";
 import "./BlogCard.css";
+import WebImage from "../WebImage/WebImage";
 
 /**
  * Long place names wrap (never "…") and step down a little in size so a
@@ -57,7 +58,7 @@ export default function BlogCard({ blog, tripName = "", delay = 0 }) {
         <div className="blog-card-media">
           {realCover(blog.coverImage) ? (
             // Sized to the 4:3 frame so the card never reflows as the image arrives.
-            <img src={blog.coverImage} alt="" width="400" height="300" loading="lazy" decoding="async" />
+            <WebImage src={blog.coverImage} sizes="(max-width: 640px) 50vw, 400px" width="400" height="300" loading="lazy" decoding="async" />
           ) : (
             <CoverPlaceholder variant="blog" seed={blog.id} compact />
           )}

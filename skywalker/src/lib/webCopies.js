@@ -62,3 +62,48 @@ export function canMakeWebCopies(file) {
 export function newPhotoPath(now = new Date(), id = crypto.randomUUID()) {
   return `${now.toISOString().slice(0, 10)}/${id}.webp`;
 }
+
+// --- Showing photos ---------------------------------------------------------
+
+// Public address of a `media` file (MEDIA_BUCKET in lib/supabase.js).
+const MEDIA_URL = /^(https?:\/\/[^?#]+\/storage\/v1\/object\/public\/media\/)([^?#]+)$/;
+// Photos with copies; videos, audio, GIFs and SVGs don't have any.
+const PHOTO_URL = /\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i;
+
+/** Whether `url` is an uploaded photo that has (or will have) web copies. */
+export function hasWebCopies(url) {
+  return typeof url === "string" && MEDIA_URL.test(url) && PHOTO_URL.test(url);
+}
+
+/** Address of a photo's copy at `width` (480, 960, 1600); other URLs come back as they are. */
+export function webCopyUrl(url, width) {
+  if (!hasWebCopies(url) || width === FULL_WIDTH) return url;
+  return `${url}.w${width}`;
+}
+
+/**
+ * What an <img> loads for a stored photo: the smallest copy that fits.
+ * `sizes` says how wide the image shows (CSS sizes syntax). With web
+ * copies off, or for anything that isn't an uploaded photo, just the URL.
+ * @param {?string} url - the address the story/photo saved
+ * @param {string} [sizes]
+ * @returns {{ src: ?string, srcSet?: string, sizes?: string }}
+ */
+export function responsiveImage(url, sizes = "100vw") {
+  if (!webCopiesEnabled() || !hasWebCopies(url)) return { src: url ?? null };
+  return {
+    src: webCopyUrl(url, 960),
+    srcSet: WEB_WIDTHS.map((w) => `${webCopyUrl(url, w)} ${w}w`).join(", "),
+    sizes,
+  };
+}
+
+/** A single small copy (480) for places that can't take a srcset: map markers, tiny thumbnails. */
+export function smallImage(url) {
+  return webCopiesEnabled() && hasWebCopies(url) ? webCopyUrl(url, 480) : url;
+}
+
+/** Both copies smaller than the photo's own address, for code that wants them by name (PhotoGrid). */
+export function webCopiesOf(url) {
+  return webCopiesEnabled() && hasWebCopies(url) ? { w480: webCopyUrl(url, 480), w960: webCopyUrl(url, 960) } : null;
+}

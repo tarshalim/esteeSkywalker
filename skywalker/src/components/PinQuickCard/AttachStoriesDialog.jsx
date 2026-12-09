@@ -6,6 +6,7 @@ import { matchesQuery } from "../../lib/textMatch";
 import { formatBlogDate } from "../../lib/dateFilters";
 import { realCover } from "../../lib/media";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
+import WebImage from "../WebImage/WebImage";
 
 /**
  * Pick existing posts (drafts included) to file under a pin. Posts already
@@ -104,7 +105,7 @@ export default function AttachStoriesDialog({ pin, blogs, pinTitles, onConfirm, 
                   className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${isPicked ? "bg-red-500/10" : "hover:bg-black/5"}`}
                 >
                   {realCover(blog.coverImage) ? (
-                    <img src={blog.coverImage} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                    <WebImage src={blog.coverImage} sizes="44px" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
                   ) : (
                     <CoverPlaceholder variant="blog" seed={blog.id} compact className="h-11! w-11! shrink-0 rounded-lg" />
                   )}

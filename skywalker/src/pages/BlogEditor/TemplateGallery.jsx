@@ -15,6 +15,7 @@ import { artFilter, findArt } from "../../data/scrapbookArt";
 import { paperBackground } from "../../lib/paperStyles";
 import { formatWeather } from "../../lib/weather";
 import { useVibes } from "../../lib/vibes";
+import WebImage from "../../components/WebImage/WebImage";
 
 // What each kind of element looks like in the miniature page.
 function miniStyle(el) {
@@ -232,7 +233,7 @@ function TemplateCard({ template, selected, onSelect, onHover, onApply, onDelete
         {/* Thumbnail: the top of the page, where the layout's character shows. */}
         <div className="relative aspect-[4/3] overflow-hidden border-b border-(--border)">
           {template.coverImage ? (
-            <img src={template.coverImage} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+            <WebImage src={template.coverImage} sizes="(max-width: 640px) 50vw, 320px" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
           ) : (
             <MiniPage canvas={template.canvas} />
           )}

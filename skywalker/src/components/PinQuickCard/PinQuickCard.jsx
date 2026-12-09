@@ -7,6 +7,7 @@ import { formatCoords } from "../../lib/geo";
 import { realCover } from "../../lib/media";
 import CoverPlaceholder from "../CoverPlaceholder/CoverPlaceholder";
 import { allCompanions, routeLabel, stopForPost } from "../../lib/hierarchy";
+import WebImage from "../WebImage/WebImage";
 
 const MAX_COVERS = 6;
 
@@ -23,7 +24,7 @@ function PostRow({ post, stop = null, canDetach, busy, onOpenPost, onDetach }) {
         aria-label={`Read “${post.title}”`}
       >
         {realCover(post.coverImage) ? (
-          <img src={post.coverImage} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+          <WebImage src={post.coverImage} sizes="48px" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
         ) : (
           <CoverPlaceholder variant="blog" seed={post.id} compact className="h-12! w-12! shrink-0 rounded-lg" />
         )}
@@ -294,9 +295,10 @@ export default function PinQuickCard({
       {covers.length > 0 && (
         <div className="flex shrink-0 snap-x gap-2 overflow-x-auto px-4 pb-3 glass-scrollbar">
           {covers.map((src, i) => (
-            <img
+            <WebImage
               key={`${src}-${i}`}
               src={src}
+              sizes={covers.length === 1 ? "(max-width: 640px) 100vw, 384px" : "144px"}
               alt=""
               loading="lazy"
               className={`shrink-0 snap-start rounded-xl object-cover ${covers.length === 1 ? "h-36 w-full" : "h-24 w-36"}`}

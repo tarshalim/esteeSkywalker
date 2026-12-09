@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canMakeWebCopies, copyPath, copyPaths, copySizes, newPhotoPath, webCopiesEnabled } from "./webCopies";
+import {
+  canMakeWebCopies,
+  copyPath,
+  copyPaths,
+  copySizes,
+  hasWebCopies,
+  newPhotoPath,
+  responsiveImage,
+  smallImage,
+  webCopiesEnabled,
+  webCopiesOf,
+} from "./webCopies";
 
 describe("copySizes", () => {
   it("makes 480, 960 and 1600px wide copies with the photo's shape", () => {
@@ -68,5 +79,41 @@ describe("webCopiesEnabled", () => {
     expect(webCopiesEnabled()).toBe(false);
     vi.stubEnv("VITE_WEB_COPIES", "on");
     expect(webCopiesEnabled()).toBe(true);
+  });
+});
+
+describe("showing photos", () => {
+  const photo = "https://x.supabase.co/storage/v1/object/public/media/2026-10-28/abc.jpg";
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("with web copies off, everything loads the saved address as today", () => {
+    expect(responsiveImage(photo, "50vw")).toEqual({ src: photo });
+    expect(smallImage(photo)).toBe(photo);
+    expect(webCopiesOf(photo)).toBeNull();
+  });
+
+  it("with them on, offers the three copies and starts from the 960", () => {
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(responsiveImage(photo, "(max-width: 640px) 50vw, 360px")).toEqual({
+      src: `${photo}.w960`,
+      srcSet: `${photo}.w480 480w, ${photo}.w960 960w, ${photo} 1600w`,
+      sizes: "(max-width: 640px) 50vw, 360px",
+    });
+    expect(smallImage(photo)).toBe(`${photo}.w480`);
+    expect(webCopiesOf(photo)).toEqual({ w480: `${photo}.w480`, w960: `${photo}.w960` });
+  });
+
+  it.each([
+    ["a pasted link", "https://example.com/photo.jpg"],
+    ["a data URL", "data:image/png;base64,AAAA"],
+    ["an uploaded GIF", "https://x.supabase.co/storage/v1/object/public/media/a/loop.gif"],
+    ["an uploaded video", "https://x.supabase.co/storage/v1/object/public/media/a/clip.mp4"],
+    ["another bucket", "https://x.supabase.co/storage/v1/object/public/avatars/a.jpg"],
+    ["nothing", null],
+  ])("leaves %s alone", (_label, url) => {
+    vi.stubEnv("VITE_WEB_COPIES", "on");
+    expect(hasWebCopies(url)).toBe(false);
+    expect(responsiveImage(url)).toEqual({ src: url });
+    expect(smallImage(url)).toBe(url);
   });
 });

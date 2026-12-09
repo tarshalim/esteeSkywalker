@@ -5,6 +5,7 @@ import { fileToUrl } from "../../lib/files";
 import { ADD_ROW_BUTTON, FIELD_INPUT, FIELD_LABEL, addRowButtonStyle, fieldInputStyle, fieldLabelStyle as labelStyle } from "./fieldStyles";
 import TripStopsEditor from "./TripStopsEditor";
 import { errorMessage } from "../../lib/errors";
+import WebImage from "../WebImage/WebImage";
 
 let rowSeq = 0;
 const newRowId = () => `new-${Date.now().toString(36)}-${rowSeq++}`;
@@ -148,7 +149,7 @@ function TripCoverField({ value, onChange }) {
           }}
         >
           {value ? (
-            <img src={value} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <WebImage src={value} sizes="(max-width: 640px) 100vw, 480px" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <span className="flex flex-col items-center gap-1 text-xs font-semibold">
               <ImagePlus size={20} aria-hidden="true" />
