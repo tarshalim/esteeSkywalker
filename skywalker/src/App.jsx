@@ -28,7 +28,7 @@ import { GLOBE_PATH } from "./lib/routes";
 const Landing = lazy(() => import("./pages/Landing/Landing"));
 const MyBlog = lazy(() => import("./pages/MyBlog/MyBlog"));
 const BlogDetail = lazy(() => import("./pages/BlogDetail/BlogDetail"));
-const BlogEditor = lazy(() => import("./pages/BlogEditor/BlogEditor"));
+const BlogEditor = lazy(() => import("./pages/BlogEditor/EditorSwitch"));
 const MapTab = lazy(() => import("./pages/MapTab/MapTab"));
 const TripDetail = lazy(() => import("./pages/TripDetail/TripDetail"));
 const Account = lazy(() => import("./pages/Account/Account"));
@@ -36,6 +36,7 @@ const Drafts = lazy(() => import("./pages/Drafts/Drafts"));
 const Trips = lazy(() => import("./pages/Trips/Trips"));
 const You = lazy(() => import("./pages/You/You"));
 const Settings = lazy(() => import("./pages/Settings/Settings"));
+const StoryConversion = lazy(() => import("./pages/StoryConversion/StoryConversion"));
 const NotFound = lazy(() => import("./pages/NotFound/NotFound"));
 
 // Holds the page's space while its chunk loads so the layout doesn't jump.
@@ -109,6 +110,10 @@ function AppShell() {
             <Route
               path="/settings"
               element={<PageTransition><RequireAdmin fallback={<NotFound />}><Settings /></RequireAdmin></PageTransition>}
+            />
+            <Route
+              path="/settings/story-conversion"
+              element={<PageTransition><RequireAdmin fallback={<NotFound />}><StoryConversion /></RequireAdmin></PageTransition>}
             />
             <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
           </Routes>

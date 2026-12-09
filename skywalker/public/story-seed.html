@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- DEV ONLY, NOT COMMITTED: seeds one sample classic story into the offline
+     (mock) mode's browser storage, then opens the page named by ?go=. -->
+<meta charset="utf-8" />
+<script>
+  const svg = (a, b, label) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='800' height='520'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='800' height='520' fill='url(#g)'/><text x='40' y='480' font-family='sans-serif' font-size='40' fill='white'>${label}</text></svg>`
+    );
+  const el = (o) => ({ rotation: 0, zIndex: 1, fontSize: 18, fontFamily: "sans", color: "#1e293b", ...o });
+  const canvas = {
+    version: 2,
+    size: { width: 794, height: 1123 },
+    theme: { paper: { style: "clean", color: "#ffffff" } },
+    elements: [
+      el({ id: "t1", kind: "text", html: "We took the early bus up the valley.<div>The lake was still in shadow when we arrived, and the larches had turned gold.</div>", x: 64, y: 40, width: 660, height: 120, zIndex: 1 }),
+      el({ id: "a", kind: "image", src: svg("#0ea5e9", "#1e3a8a", "Lake"), x: 20, y: 200, width: 360, height: 240, zIndex: 2 }),
+      el({ id: "b", kind: "image", src: svg("#f59e0b", "#7c2d12", "Larches"), x: 410, y: 200, width: 360, height: 240, zIndex: 3 }),
+      el({ id: "h", kind: "text", html: "The climb", x: 64, y: 480, width: 600, height: 50, fontSize: 26, fontFamily: "serif", fontWeight: 700, zIndex: 4 }),
+      el({ id: "t2", kind: "text", html: "Three hours of switchbacks, then the pass. <b>Worth every step.</b>", x: 64, y: 550, width: 660, height: 80, zIndex: 5 }),
+      el({ id: "c", kind: "image", src: svg("#10b981", "#064e3b", "The pass"), x: 64, y: 660, width: 666, height: 380, zIndex: 6 }),
+      { id: "s", kind: "sticker", category: "art", stickerId: "cinematic-05", x: 600, y: 630, width: 120, height: 120, rotation: 8, zIndex: 7 },
+    ],
+  };
+  // ?photos=N adds N more photos, in pairs side by side (galleries once converted), for the long-story check.
+  const extra = Number(new URLSearchParams(location.search).get("photos") || 0);
+  for (let i = 0; i < extra; i++) {
+    const row = Math.floor(i / 2);
+    canvas.elements.push(el({ id: `p${i}`, kind: "image", src: svg(`hsl(${(i * 37) % 360} 70% 50%)`, "#0f172a", `Photo ${i + 1}`), x: i % 2 ? 410 : 20, y: 1100 + row * 280, width: 360, height: 240, zIndex: 10 + i }));
+    if (i % 6 === 5) canvas.elements.push(el({ id: `pt${i}`, kind: "text", html: `Day ${row}: more of the walk.`, x: 64, y: 1100 + row * 280 + 250, width: 600, height: 24, zIndex: 200 + i }));
+  }
+  const blog = {
+    id: "valley-walk",
+    title: "A walk up the valley",
+    status: "published",
+    startDate: "2026-10-22",
+    countryCode: "CN",
+    countryName: "China",
+    city: "Yading",
+    location: { name: "Yading, China", lat: 28.43, lng: 100.36 },
+    coverImage: svg("#334155", "#94a3b8", ""),
+    canvas,
+    // What a classic save stores alongside the canvas (lib/canvasConvert.js canvasToBlocks), photos only.
+    blocks: canvas.elements.filter((e) => e.kind === "image").map((e) => ({ id: `${e.id}_img`, kind: "image", src: e.src, caption: "", width: 100 })),
+    trackX: 900,
+  };
+  // ?format=story stores a story already in the new format, with a captioned photo, a map and a video.
+  if (new URLSearchParams(location.search).get("format") === "story") {
+    const t = (id, text, type = "paragraph", attrs = {}) => ({ type, attrs: { id, ...attrs }, content: [{ type: "text", text }] });
+    blog.story = {
+      version: 3,
+      page: { color: null, texture: null },
+      doc: {
+        type: "doc",
+        content: [
+          t("s1", "We took the early bus up the valley."),
+          { type: "photo", attrs: { id: "s2", src: svg("#0ea5e9", "#1e3a8a", "Lake"), alt: "The lake in morning shadow", caption: "Pearl Lake, 8 am", size: "column", align: "center", aspect: 0.6 } },
+          t("s3", "Where we were", "heading", { level: 2 }),
+          { type: "map", attrs: { id: "s4", place: { name: "Yading", lat: 28.43, lng: 100.36 }, caption: "Yading Nature Reserve" } },
+          { type: "video", attrs: { id: "s5", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", caption: "The ridge walk" } },
+          t("s6", "Worth every step."),
+        ],
+      },
+      decorations: [],
+    };
+  }
+  localStorage.setItem("skywalker.blogs.v1", JSON.stringify([blog]));
+  const go = new URLSearchParams(location.search).get("go") || "/blogs/edit/valley-walk?editor=new";
+  location.replace(go);
+</script>

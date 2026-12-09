@@ -2,7 +2,7 @@ import { CITY_STATES, cityOf } from "./blogTaxonomy";
 import { stopForPost, sortStops, stopHasCoords } from "./hierarchy";
 import { continentForCountryCode, countryContainingPoint, distanceKm, hasCoords } from "./geo";
 import { COUNTRY_TO_CONTINENT, countryCodeToFlagEmoji } from "./countries";
-import { readMediaMeta } from "./mediaMeta";
+import { postMediaPoints } from "./story/storyMedia";
 
 // Every place a post belongs to, as Continent -> Country -> City/Region, and
 // the cascading feed filter built on top. A post can sit in several places at
@@ -85,15 +85,8 @@ export function stopsForPost(blog, trip) {
   return stops.filter((s) => overlaps(start, end, s.startDate, s.endDate));
 }
 
-/** GPS points of the photos/clips on a post's scrapbook canvas. */
-function mediaPoints(blog) {
-  const points = [];
-  for (const element of blog.canvas?.elements ?? []) {
-    const meta = readMediaMeta(element);
-    if (hasCoords(meta)) points.push({ lat: meta.lat, lng: meta.lng });
-  }
-  return points;
-}
+/** GPS points of the photos/clips in a post (its story, else its classic canvas). */
+const mediaPoints = postMediaPoints;
 
 /**
  * Places with real coordinates to match photo GPS against: published posts

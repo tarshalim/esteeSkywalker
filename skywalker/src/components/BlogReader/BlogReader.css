@@ -1,0 +1,183 @@
+/* The story reading page: one full-width page, no grey margins or floating
+   card. The default page is white, or the dark page in the dark theme; a
+   page colour the author chose is set inline and stays as chosen. Text sits
+   in a centred column; the cover and full-width pieces span the screen. */
+
+.story-page {
+  --story-col: 740px;
+  --story-gutter: 24px;
+  --story-ink: var(--text);
+  --story-muted: color-mix(in srgb, var(--story-ink) 64%, transparent);
+  min-height: 100dvh;
+  background-color: var(--story-page, var(--bg-elevated));
+  color: var(--story-ink);
+  /* Starts under the floating nav, so nothing sits on the cover. */
+  padding-top: calc(var(--nav-bottom, 0px) + 12px);
+  /* Room for the fixed music disc below the last lines. */
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+
+/* The editor's Preview has its own bar floating at the top; the page starts below it. */
+.story-page--preview {
+  padding-top: 5.5rem;
+}
+
+.story-page-cover {
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 21 / 9;
+  max-height: 70vh;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--story-ink) 8%, transparent);
+}
+.story-page-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-page-header {
+  max-width: calc(var(--story-col) + 2 * var(--story-gutter));
+  margin: 0 auto;
+  padding: 20px var(--story-gutter) 8px;
+}
+.story-page--no-cover .story-page-header {
+  padding-top: 8px;
+}
+
+.story-page-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 12px 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.story-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  color: var(--story-muted);
+}
+
+.story-page-place,
+.story-page-trip {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+}
+.story-page-place:hover,
+.story-page-trip:hover {
+  color: var(--story-ink);
+  text-decoration-color: currentColor;
+}
+.story-page-place:focus-visible,
+.story-page-trip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Back link for everyone; the owner's tools (visibility, Edit story) beside it. */
+.story-page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.story-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--story-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.story-page-back:hover {
+  color: var(--story-ink);
+}
+.story-page-owner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.story-page-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: #1e293b;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.story-page-edit:hover {
+  background: var(--yellow-bright);
+}
+
+/* Classic pages (not converted yet) keep their own paper, centred on the page. */
+.story-page-classic {
+  max-width: 860px;
+  margin: 8px auto 0;
+  padding: 0 var(--story-gutter);
+}
+.story-page-blocks {
+  max-width: calc(var(--story-col) + 2 * var(--story-gutter));
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .story-page {
+    --story-gutter: 16px;
+  }
+  .story-page-cover {
+    aspect-ratio: 4 / 3;
+  }
+  .story-page-back,
+  .story-page-edit {
+    min-height: 44px;
+  }
+  .story-page-place {
+    min-height: 44px;
+    text-align: left;
+  }
+  /* Author-set block widths are a desktop layout; on a phone they leave slivers. */
+  .story-page-blocks .block-figure,
+  .story-page-blocks .block-video,
+  .story-page-blocks .block-textbox-wrap {
+    width: 100% !important;
+  }
+}
+
+@media print {
+  .story-page {
+    background: #fff !important;
+    color: #000 !important;
+    --story-ink: #000;
+    padding: 0;
+  }
+  .story-page-toolbar {
+    display: none;
+  }
+  .story-page-cover {
+    max-height: 40vh;
+  }
+}

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, BookmarkPlus, Eye, LayoutTemplate, LoaderCircle, Send, Trash2 } from "lucide-react";
 import { getBlogById, upsertBlog, deleteBlog, getTemplates, getTemplateById, saveTemplate, deleteTemplate } from "../../lib/blogStore";
 import { normalizeTemplate } from "../../lib/templates";
+import { isStory } from "../../lib/story/storyFormat";
 import { useVibes } from "../../lib/vibes";
 import { useTour } from "../../lib/tour";
 import TemplateGallery from "./TemplateGallery";
@@ -215,6 +216,13 @@ export default function BlogEditor() {
         .then((blog) => {
           if (cancelled) return;
           if (!blog) return setLoadState("missing");
+          // Saved in the new layout: the classic editor would only see its backup
+          // and a save here would be hidden behind the newer story. Open it in the story editor.
+          if (isStory(blog.story)) {
+            leavingRef.current = true;
+            navigate(`/blogs/edit/${blog.id}?editor=new`, { replace: true });
+            return;
+          }
           setBlogId(blog.id);
           setAuthorName(blog.authorName ?? null);
           setTitle(blog.title ?? "");
