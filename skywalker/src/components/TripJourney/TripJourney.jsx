@@ -124,11 +124,11 @@ export default function TripJourney({ tripTitle, blogs, createHref = null }) {
       ref={sectionRef}
       className="relative"
       aria-label={`${tripTitle}, ridden as a trail`}
-      style={{ height: `calc(100dvh + ${Math.round(worldWidth * SCROLL_PER_TRAIL_PX)}px)` }}
+      style={{ height: `calc(100dvh - var(--tabbar-height) + ${Math.round(worldWidth * SCROLL_PER_TRAIL_PX)}px)` }}
     >
       <motion.div
         ref={stageRef}
-        className="sticky top-0 h-[100dvh] w-full touch-pan-y touch-pinch-zoom overflow-hidden bg-sky-200"
+        className="sticky top-0 h-[calc(100dvh-var(--tabbar-height))] w-full touch-pan-y touch-pinch-zoom overflow-hidden bg-sky-200"
         style={{ transformOrigin: expedition ? `${expedition.originX}px ${expedition.originY}px` : "50% 50%" }}
         animate={expedition ? { scale: ZOOM_SCALE, filter: "blur(2px)" } : { scale: 1, filter: "blur(0px)" }}
         transition={{ duration: 0.9, ease: [0.7, 0, 0.3, 1] }}
@@ -170,7 +170,7 @@ export default function TripJourney({ tripTitle, blogs, createHref = null }) {
 
         <motion.p
           style={{ opacity: hintOpacity }}
-          className="pointer-events-none absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white"
+          className="pointer-events-none absolute bottom-[calc(3.5rem+var(--page-safe-bottom))] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white"
         >
           Scroll or swipe sideways to ride
         </motion.p>
